@@ -163,10 +163,10 @@ export default function EnvironmentForm({ systemId, systemName, envId, initialDa
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">URLs</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <UrlField label="Web URL" name="webUrl" />
-          <UrlField label="API URL" name="apiUrl" />
-          <UrlField label="Admin URL" name="adminUrl" />
-          <UrlField label="Health Check URL" name="healthCheckUrl" />
+          {UrlField({ label: "Web URL", name: "webUrl" })}
+          {UrlField({ label: "API URL", name: "apiUrl" })}
+          {UrlField({ label: "Admin URL", name: "adminUrl" })}
+          {UrlField({ label: "Health Check URL", name: "healthCheckUrl" })}
         </div>
       </div>
 
@@ -174,9 +174,9 @@ export default function EnvironmentForm({ systemId, systemName, envId, initialDa
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">Network</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <TextField label="Domain" name="domain" placeholder="example.company.com" />
-          <TextField label="Public IP" name="publicIp" placeholder="203.0.113.0" />
-          <TextField label="Local IP" name="localIp" placeholder="192.168.1.100" />
+          {TextField({ label: "Domain", name: "domain", placeholder: "example.company.com" })}
+          {TextField({ label: "Public IP", name: "publicIp", placeholder: "203.0.113.0" })}
+          {TextField({ label: "Local IP", name: "localIp", placeholder: "192.168.1.100" })}
         </div>
       </div>
 
@@ -184,7 +184,7 @@ export default function EnvironmentForm({ systemId, systemName, envId, initialDa
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">Server</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <TextField label="Server Name" name="serverName" placeholder="srv-app-01" />
+          {TextField({ label: "Server Name", name: "serverName", placeholder: "srv-app-01" })}
           <div>
             <label className="block text-xs font-medium text-gray-400 mb-1">Server Type</label>
             <select value={form.serverType} onChange={(e) => set("serverType", e.target.value)} disabled={pending}
@@ -193,9 +193,9 @@ export default function EnvironmentForm({ systemId, systemName, envId, initialDa
               {SERVER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
-          <TextField label="Port" name="port" placeholder="8080" />
-          <TextField label="Database Name" name="databaseName" placeholder="myapp_db" />
-          <TextField label="SFTP Path" name="sftpPath" placeholder="/data/uploads" />
+          {TextField({ label: "Port", name: "port", placeholder: "8080" })}
+          {TextField({ label: "Database Name", name: "databaseName", placeholder: "myapp_db" })}
+          {TextField({ label: "SFTP Path", name: "sftpPath", placeholder: "/data/uploads" })}
         </div>
       </div>
 
