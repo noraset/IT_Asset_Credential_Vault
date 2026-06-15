@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   }
 
   const system = await prisma.system.create({
-    data: { ...parsed.data, createdBy: session.user.id, updatedBy: session.user.id },
+    data: { ...parsed.data, createdBy: session.user.name ?? session.user.username, updatedBy: session.user.name ?? session.user.username },
   });
 
   await writeAuditLog({

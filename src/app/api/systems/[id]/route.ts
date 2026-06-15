@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const system = await prisma.system.update({
     where: { id },
-    data: { ...parsed.data, updatedBy: session.user.id },
+    data: { ...parsed.data, updatedBy: session.user.name ?? session.user.username },
   });
 
   const action = parsed.data.status === "INACTIVE" || parsed.data.status === "DEPRECATED"

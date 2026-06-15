@@ -6,6 +6,7 @@ import StatusBadge from "@/components/systems/StatusBadge";
 import EnvironmentBadge from "@/components/environments/EnvironmentBadge";
 import EnvActions from "./EnvActions";
 import SystemCredentials from "@/components/credentials/SystemCredentials";
+import SystemDeleteButton from "@/components/systems/SystemDeleteButton";
 import Link from "next/link";
 import {
   ChevronRight, ExternalLink, Pencil, Server, KeyRound,
@@ -58,6 +59,7 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
 
   const perms             = session.user.permissions;
   const canEditSystem     = hasPermission(perms, PERMISSIONS.SYSTEM_EDIT);
+  const canDeleteSystem   = hasPermission(perms, PERMISSIONS.SYSTEM_DELETE);
   const canAddEnv         = hasPermission(perms, PERMISSIONS.ENVIRONMENT_CREATE);
   const canEditEnv        = hasPermission(perms, PERMISSIONS.ENVIRONMENT_EDIT);
   const canDisableEnv     = hasPermission(perms, PERMISSIONS.ENVIRONMENT_DISABLE);
@@ -87,12 +89,17 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
           <p className="text-sm font-mono text-blue-400 mt-1">{system.systemCode}</p>
           {system.description && <p className="text-sm text-gray-400 mt-1 max-w-xl">{system.description}</p>}
         </div>
-        {canEditSystem && (
-          <Link href={`/systems/${id}/edit`}
-            className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm px-4 py-2 rounded-lg transition-colors flex-shrink-0">
-            <Pencil className="w-3.5 h-3.5" /> แก้ไข
-          </Link>
-        )}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {canEditSystem && (
+            <Link href={`/systems/${id}/edit`}
+              className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm px-4 py-2 rounded-lg transition-colors">
+              <Pencil className="w-3.5 h-3.5" /> แก้ไข
+            </Link>
+          )}
+          {canDeleteSystem && (
+            <SystemDeleteButton systemId={id} systemName={system.systemName} />
+          )}
+        </div>
       </div>
 
       {/* Stats mini */}

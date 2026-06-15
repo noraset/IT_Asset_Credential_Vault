@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useTransition, useEffect } from "react";
 import Link from "next/link";
-import { Search, Plus, Eye, Pencil, ChevronLeft, ChevronRight, Server, KeyRound, Clock, Download } from "lucide-react";
+import { Search, Plus, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, Server, KeyRound, Clock, Download } from "lucide-react";
 import StatusBadge from "@/components/systems/StatusBadge";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 
@@ -38,9 +38,11 @@ export default function SystemList({ permissions }: Props) {
   const [status, setStatus]         = useState("");
   const [recentDays, setRecentDays] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const canCreate    = hasPermission(permissions, PERMISSIONS.SYSTEM_CREATE);
   const canEdit      = hasPermission(permissions, PERMISSIONS.SYSTEM_EDIT);
+  const canDelete    = hasPermission(permissions, PERMISSIONS.SYSTEM_DELETE);
   const canExport    = hasPermission(permissions, PERMISSIONS.EXPORT_SYSTEM);
   const LIMIT = 20;
 
@@ -81,6 +83,14 @@ export default function SystemList({ permissions }: Props) {
     setRecentDays(next);
     setPage(1);
     fetchSystems(1, search, status, next);
+  }
+
+  function handleDelete(id: string, name: string) {
+    if (!confirm(`ลบระบบ "${name}" ใช่หรือไม่?\n\nการดำเนินการนี้ไม่สามารถย้อนกลับได้`)) return;
+    startTransition(async () => {
+      await fetch(`/api/systems/${id}`, { method: "DELETE" });
+      fetchSystems(page, search, status, recentDays);
+    });
   }
 
   function handlePage(p: number) {
@@ -207,6 +217,16 @@ export default function SystemList({ permissions }: Props) {
                         className="text-gray-400 hover:text-white p-1 rounded transition-colors" title="แก้ไข">
                         <Pencil className="w-3.5 h-3.5" />
                       </Link>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => handleDelete(s.id, s.systemName)}
+                        disabled={isPending}
+                        className="text-gray-400 hover:text-red-400 p-1 rounded transition-colors disabled:opacity-40"
+                        title="ลบระบบ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
                 </td>
