@@ -20,13 +20,17 @@ export function encrypt(plaintext: string): string {
 }
 
 export function decrypt(ciphertext: string): string {
-  const [ivHex, cipher] = ciphertext.split(":");
-  if (!ivHex || !cipher) return "";
-  const iv = CryptoJS.enc.Hex.parse(ivHex);
-  const bytes = CryptoJS.AES.decrypt(cipher, getKeyWordArray(), {
-    iv,
-    mode: CryptoJS.mode.CBC,
-    padding: CryptoJS.pad.Pkcs7,
-  });
-  return bytes.toString(CryptoJS.enc.Utf8);
+  try {
+    const [ivHex, cipher] = ciphertext.split(":");
+    if (!ivHex || !cipher) return "";
+    const iv = CryptoJS.enc.Hex.parse(ivHex);
+    const bytes = CryptoJS.AES.decrypt(cipher, getKeyWordArray(), {
+      iv,
+      mode: CryptoJS.mode.CBC,
+      padding: CryptoJS.pad.Pkcs7,
+    });
+    return bytes.toString(CryptoJS.enc.Utf8);
+  } catch {
+    return "";
+  }
 }

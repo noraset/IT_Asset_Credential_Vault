@@ -33,4 +33,33 @@ describe("encrypt / decrypt", () => {
   it("returns empty string when decrypting empty string", () => {
     expect(decrypt("")).toBe("");
   });
+
+  // Edge Cases
+  it("returns empty string when ciphertext has no colon separator (corrupted format)", () => {
+    expect(decrypt("notavalidciphertextatall")).toBe("");
+  });
+
+  it("returns empty string when IV is tampered (wrong hex)", () => {
+    const encrypted = encrypt("secret");
+    const [, cipher] = encrypted.split(":");
+    // Replace IV with all zeros — decryption will produce garbage, toString(Utf8) returns ""
+    const tampered = "0000000000000000000000000000000000:" + cipher;
+    expect(decrypt(tampered)).toBe("");
+  });
+
+  it("returns empty string when cipher body is tampered", () => {
+    const encrypted = encrypt("secret");
+    const [iv] = encrypted.split(":");
+    const tampered = iv + ":AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    expect(decrypt(tampered)).toBe("");
+  });
+
+  it("encrypts to iv:cipher format (colon-separated)", () => {
+    const encrypted = encrypt("test");
+    const parts = encrypted.split(":");
+    expect(parts).toHaveLength(2);
+    // IV is 16 bytes = 32 hex chars
+    expect(parts[0]).toHaveLength(32);
+    expect(parts[0]).toMatch(/^[0-9a-f]+$/);
+  });
 });

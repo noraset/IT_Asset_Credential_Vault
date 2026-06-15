@@ -84,4 +84,20 @@ describe("PERMISSIONS constants", () => {
     expect(hasPermission(basicRevealPerms, PERMISSIONS.CREDENTIAL_REVEAL)).toBe(true);
     expect(hasPermission(basicRevealPerms, PERMISSIONS.CREDENTIAL_REVEAL_PROD)).toBe(false);
   });
+
+  // Edge Cases
+  it("returns false for an unknown permission string not in PERMISSIONS enum", () => {
+    const perms = Object.values(PERMISSIONS);
+    expect(hasPermission(perms, "nonexistent.permission" as never)).toBe(false);
+  });
+
+  it("returns false when required permission is an empty string", () => {
+    const perms = [PERMISSIONS.SYSTEM_VIEW];
+    expect(hasPermission(perms, "" as never)).toBe(false);
+  });
+
+  it("hasAnyPermission returns false when all required are unknown strings", () => {
+    const perms = Object.values(PERMISSIONS);
+    expect(hasAnyPermission(perms, ["fake.perm.a" as never, "fake.perm.b" as never])).toBe(false);
+  });
 });

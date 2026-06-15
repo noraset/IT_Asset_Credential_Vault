@@ -3,19 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
-
-function escapeCsv(val: unknown): string {
-  if (val === null || val === undefined) return "";
-  const s = String(val);
-  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
-function row(cols: unknown[]): string {
-  return cols.map(escapeCsv).join(",");
-}
+import { csvRow } from "@/lib/csv";
 
 export async function GET() {
   const session = await auth();
@@ -45,7 +33,7 @@ export async function GET() {
     afterData: { count: credentials.length, exportedAt: new Date().toISOString() },
   });
 
-  const header = row([
+  const header = csvRow([
     "SystemCode", "SystemName", "Environment",
     "CredentialType", "CredentialName", "Username",
     "Role", "Purpose", "Owner",
@@ -56,7 +44,7 @@ export async function GET() {
   const lines = [
     header,
     ...credentials.map((c) =>
-      row([
+      csvRow([
         c.system.systemCode, c.system.systemName, c.environment.environmentName,
         c.credentialType, c.credentialName, c.username,
         c.role, c.purpose, c.owner,
