@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security Report — IT Asset &amp; Credential Vault</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+    a { color: #60a5fa; }
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    /* ── Header ──────────────────────────────────────────────────────── */
+    .report-header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2rem 2.5rem;
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .report-header h1 { font-size: 1.6rem; color: #f1f5f9; font-weight: 700; }
+    .report-header .sub { font-size: 0.85rem; color: #94a3b8; margin-top: 0.25rem; }
+    .rating-badge {
+      background: #166534;
+      border: 2px solid #16a34a;
+      border-radius: 10px;
+      padding: 0.75rem 1.5rem;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .rating-badge .grade { font-size: 2.5rem; font-weight: 800; color: #4ade80; line-height: 1; }
+    .rating-badge .grade-label { font-size: 0.7rem; color: #86efac; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.2rem; }
+
+    /* ── Section titles ──────────────────────────────────────────────── */
+    .section { margin-bottom: 2.5rem; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      border-bottom: 2px solid #334155;
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .section-title .icon { font-size: 1.2rem; }
+
+    /* ── Executive Summary cards ─────────────────────────────────────── */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat-card .num { font-size: 2rem; font-weight: 800; line-height: 1; }
+    .stat-card .lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 0.3rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .num-critical { color: #f87171; }
+    .num-high     { color: #fb923c; }
+    .num-medium   { color: #fbbf24; }
+    .num-low      { color: #a3e635; }
+    .num-info     { color: #94a3b8; }
+    .num-pass     { color: #4ade80; }
+
+    .summary-text {
+      background: #1e293b;
+      border-left: 4px solid #16a34a;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
+    /* ── Vulnerability Table ─────────────────────────────────────────── */
+    .vuln-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .vuln-table thead tr {
+      background: #1e293b;
+      border-bottom: 2px solid #334155;
+    }
+    .vuln-table th {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+    }
+    .vuln-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #1e293b;
+      vertical-align: middle;
+    }
+    .vuln-table tbody tr { background: #0f172a; }
+    .vuln-table tbody tr:nth-child(even) { background: #131825; }
+    .vuln-table tbody tr:hover { background: #1a2235; }
+
+    /* ── Severity badges ─────────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .badge-critical { background: #450a0a; color: #f87171; border: 1px solid #dc2626; }
+    .badge-high     { background: #431407; color: #fb923c; border: 1px solid #ea580c; }
+    .badge-medium   { background: #422006; color: #fbbf24; border: 1px solid #d97706; }
+    .badge-low      { background: #1a2e05; color: #a3e635; border: 1px solid #65a30d; }
+    .badge-info     { background: #1c1c24; color: #94a3b8; border: 1px solid #6b7280; }
+    .badge-pass     { background: #052e16; color: #4ade80; border: 1px solid #16a34a; }
+
+    /* status pills */
+    .pill {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 99px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .pill-open     { background: #450a0a; color: #f87171; }
+    .pill-accepted { background: #1a2035; color: #94a3b8; }
+    .pill-fixed    { background: #052e16; color: #4ade80; }
+
+    /* ── OWASP Checklist ─────────────────────────────────────────────── */
+    .owasp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 0.75rem;
+    }
+    .owasp-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .owasp-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.05rem; }
+    .owasp-title { font-weight: 600; font-size: 0.875rem; color: #e2e8f0; }
+    .owasp-note  { font-size: 0.775rem; color: #94a3b8; margin-top: 0.2rem; }
+
+    /* ── Finding Detail cards ────────────────────────────────────────── */
+    .finding-card {
+      background: #1a2235;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+    .finding-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.85rem 1.25rem;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      flex-wrap: wrap;
+    }
+    .finding-id { font-size: 0.75rem; color: #64748b; font-weight: 700; font-family: monospace; }
+    .finding-title { font-weight: 700; color: #f1f5f9; flex: 1; }
+    .finding-body { padding: 1.25rem; }
+    .finding-body dt {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      font-weight: 700;
+      margin-top: 0.9rem;
+    }
+    .finding-body dt:first-child { margin-top: 0; }
+    .finding-body dd {
+      margin: 0.25rem 0 0;
+      font-size: 0.875rem;
+      color: #cbd5e1;
+    }
+    .finding-body code {
+      font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+      font-size: 0.8rem;
+      background: #0f172a;
+      color: #fbbf24;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre.code-block {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 0.85rem 1rem;
+      font-size: 0.8rem;
+      font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+      color: #a5f3fc;
+      overflow-x: auto;
+      margin-top: 0.4rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .file-ref {
+      font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+      font-size: 0.8rem;
+      color: #60a5fa;
+    }
+
+    /* ── Positive Controls ───────────────────────────────────────────── */
+    .positive-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.75rem;
+    }
+    .positive-item {
+      background: #052e16;
+      border: 1px solid #166534;
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+    .positive-item .check { color: #4ade80; font-size: 1rem; flex-shrink: 0; }
+    .positive-item .pc-title { font-weight: 600; font-size: 0.875rem; color: #bbf7d0; }
+    .positive-item .pc-note  { font-size: 0.775rem; color: #86efac; margin-top: 0.15rem; }
+
+    /* ── Footer ─────────────────────────────────────────────────────── */
+    .footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #475569;
+      padding-top: 2rem;
+      border-top: 1px solid #1e293b;
+      margin-top: 3rem;
+    }
+    .footer strong { color: #64748b; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  HEADER                                                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="report-header">
+    <div>
+      <h1>🔒 Security Report</h1>
+      <div class="sub">IT Asset &amp; Credential Vault · Scan Date: 2026-06-15 · Engine: Claude Code /security-scan</div>
+    </div>
+    <div class="rating-badge">
+      <div class="grade">B+</div>
+      <div class="grade-label">Overall Rating</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  EXECUTIVE SUMMARY                                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📊</span> Executive Summary</div>
+
+    <div class="summary-grid">
+      <div class="stat-card"><div class="num num-critical">0</div><div class="lbl">Critical</div></div>
+      <div class="stat-card"><div class="num num-high">0</div><div class="lbl">High</div></div>
+      <div class="stat-card"><div class="num num-medium">2</div><div class="lbl">Medium</div></div>
+      <div class="stat-card"><div class="num num-low">4</div><div class="lbl">Low</div></div>
+      <div class="stat-card"><div class="num num-info">2</div><div class="lbl">Info</div></div>
+      <div class="stat-card"><div class="num num-pass">8</div><div class="lbl">Controls Pass</div></div>
+    </div>
+
+    <div class="summary-text">
+      The IT Asset &amp; Credential Vault demonstrates a solid security posture. There are <strong>no Critical or High vulnerabilities</strong>.
+      Credentials are protected end-to-end with AES-256-CBC encryption + random IV, passwords are hashed with bcrypt (cost 12),
+      and all sensitive API routes are guarded by RBAC permission checks validated with Zod schemas.
+      Audit logging covers every sensitive action (reveal, copy, export, login, logout).
+      The two Medium findings — an unvalidated <code>callbackUrl</code> redirect and a weak Content Security Policy
+      caused by Next.js requiring <code>'unsafe-inline'</code> — are partially mitigated by framework constraints and require
+      targeted remediation. All Low and Info findings are defence-in-depth improvements with no direct exploitability path.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  VULNERABILITY TABLE                                                -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📋</span> Vulnerability Summary Table</div>
+    <div style="overflow-x:auto;">
+      <table class="vuln-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Severity</th>
+            <th>OWASP</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>SEC-001</code></td>
+            <td>Unvalidated callbackUrl — Open Redirect</td>
+            <td><span class="badge badge-medium">Medium</span></td>
+            <td>A01 · A05</td>
+            <td><span class="pill pill-open">Open</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-002</code></td>
+            <td>CSP script-src 'unsafe-inline' Allows XSS Execution</td>
+            <td><span class="badge badge-medium">Medium</span></td>
+            <td>A05</td>
+            <td><span class="pill pill-accepted">Accepted (Framework)</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-003</code></td>
+            <td>Incorrect Audit Action on Profile Password Change</td>
+            <td><span class="badge badge-low">Low</span></td>
+            <td>A09</td>
+            <td><span class="pill pill-open">Open</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-004</code></td>
+            <td>In-Memory Rate Limiter Lost on Server Restart</td>
+            <td><span class="badge badge-low">Low</span></td>
+            <td>A04</td>
+            <td><span class="pill pill-accepted">Accepted (MVP)</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-005</code></td>
+            <td>Deprecated X-XSS-Protection Header</td>
+            <td><span class="badge badge-low">Low</span></td>
+            <td>A05</td>
+            <td><span class="pill pill-open">Open</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-006</code></td>
+            <td>No Password Strength Policy for Credential Passwords</td>
+            <td><span class="badge badge-low">Low</span></td>
+            <td>A04 · A07</td>
+            <td><span class="pill pill-open">Open</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-007</code></td>
+            <td>JWT Permissions Not Re-Validated Against DB per Request</td>
+            <td><span class="badge badge-info">Info</span></td>
+            <td>A01</td>
+            <td><span class="pill pill-accepted">Accepted (JWT Design)</span></td>
+          </tr>
+          <tr>
+            <td><code>SEC-008</code></td>
+            <td>Missing HSTS Header</td>
+            <td><span class="badge badge-info">Info</span></td>
+            <td>A05</td>
+            <td><span class="pill pill-open">Open</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  OWASP TOP 10 CHECKLIST                                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">✅</span> OWASP Top 10 (2021) Checklist</div>
+    <div class="owasp-grid">
+      <div class="owasp-item">
+        <div class="owasp-icon">⚠️</div>
+        <div>
+          <div class="owasp-title">A01 · Broken Access Control</div>
+          <div class="owasp-note">RBAC + permission checks on every route ✅. callbackUrl not validated — open redirect ⚠️ (SEC-001). JWT permissions can be stale ℹ️ (SEC-007).</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A02 · Cryptographic Failures</div>
+          <div class="owasp-note">AES-256-CBC with random IV, bcrypt cost 12, encryptedPassword never returned in API responses.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A03 · Injection</div>
+          <div class="owasp-note">Prisma ORM prevents SQL injection. Zod schemas validate all API inputs. No raw SQL or shell exec.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">⚠️</div>
+        <div>
+          <div class="owasp-title">A04 · Insecure Design</div>
+          <div class="owasp-note">Rate limiter resets on restart (SEC-004). No credential password strength policy (SEC-006). Core design sound.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">⚠️</div>
+        <div>
+          <div class="owasp-title">A05 · Security Misconfiguration</div>
+          <div class="owasp-note">CSP unsafe-inline present (SEC-002). Deprecated X-XSS-Protection (SEC-005). Missing HSTS (SEC-008).</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A06 · Vulnerable &amp; Outdated Components</div>
+          <div class="owasp-note">All dependencies are current releases. Next.js 16, Prisma 7, NextAuth 5, crypto-js 4.2. No known CVEs in package.json.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A07 · Identification &amp; Authentication Failures</div>
+          <div class="owasp-note">bcrypt hashing, rate-limited credential reveal, JWT sessions, httpOnly cookies, login/logout audited.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A08 · Software &amp; Data Integrity Failures</div>
+          <div class="owasp-note">server-only guards, Zod input validation, no unsafe deserialisation. No CI/CD supply-chain issues observed.</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">⚠️</div>
+        <div>
+          <div class="owasp-title">A09 · Security Logging &amp; Monitoring Failures</div>
+          <div class="owasp-note">Comprehensive audit log ✅. Profile password change uses wrong action constant UPDATE_CREDENTIAL ⚠️ (SEC-003).</div>
+        </div>
+      </div>
+      <div class="owasp-item">
+        <div class="owasp-icon">✅</div>
+        <div>
+          <div class="owasp-title">A10 · Server-Side Request Forgery</div>
+          <div class="owasp-note">No server-side HTTP fetch to user-controlled URLs. repositoryLink/clickupLink/documentLink stored as data only, never fetched.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  FINDINGS DETAIL                                                    -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🔍</span> Findings Detail</div>
+
+    <!-- SEC-001 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-001</span>
+        <span class="finding-title">Unvalidated callbackUrl — Open Redirect</span>
+        <span class="badge badge-medium">Medium</span>
+        <span class="pill pill-open">Open</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The authentication proxy reads <code>callbackUrl</code> from the query string and passes it directly to <code>signIn()</code> without validating that it is an internal path. An attacker can craft a phishing link such as <code>/login?callbackUrl=https://evil.example.com</code> to redirect an authenticated user to an external site after login.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">src/proxy.ts · redirect logic</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>No allowlist or origin check is applied to the <code>callbackUrl</code> parameter before it is consumed by NextAuth's redirect mechanism.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Validate that the <code>callbackUrl</code> is a relative path before using it. Reject or strip any URL that starts with <code>http://</code> or <code>https://</code> or contains a different origin.</dd>
+          <pre class="code-block">// src/proxy.ts — safe callbackUrl validation
+function safeCallbackUrl(raw: string | null): string {
+  if (!raw) return "/dashboard";
+  try {
+    // Only allow relative paths (no protocol, no external host)
+    if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  } catch { /* ignore */ }
+  return "/dashboard";
+}</pre>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-002 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-002</span>
+        <span class="finding-title">CSP script-src 'unsafe-inline' Allows XSS Execution</span>
+        <span class="badge badge-medium">Medium</span>
+        <span class="pill pill-accepted">Accepted (Framework)</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The Content-Security-Policy header includes <code>script-src 'self' 'unsafe-inline'</code> in both development and production. If any XSS injection point is discovered, this policy would not block inline script execution, removing a key defence-in-depth layer.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">next.config.ts · headers() → Content-Security-Policy</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>Next.js 16 injects inline scripts for hydration and RSC streaming, which prevents removal of <code>'unsafe-inline'</code> without a nonce-based approach. This is a known framework limitation.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Migrate to a <strong>nonce-based CSP</strong> using Next.js middleware to inject a per-request nonce. All framework-generated inline scripts will receive the nonce automatically, allowing <code>'unsafe-inline'</code> to be removed.</dd>
+          <pre class="code-block">// next.config.ts — nonce-based CSP (requires nonce generation in proxy.ts)
+// Replace 'unsafe-inline' with:
+`script-src 'self' 'nonce-${nonce}'`
+// Then inject the nonce via response headers / HTML attribute</pre>
+          <dd style="margin-top:0.5rem;">Until a nonce approach is implemented, document this as an accepted risk and ensure no user-controlled content is rendered as raw HTML.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-003 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-003</span>
+        <span class="finding-title">Incorrect Audit Action on Profile Password Change</span>
+        <span class="badge badge-low">Low</span>
+        <span class="pill pill-open">Open</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The profile password change endpoint writes an audit log entry using the action constant <code>UPDATE_CREDENTIAL</code>. This makes the audit trail misleading: a security reviewer searching for user password changes would look for <code>UPDATE_USER</code> or <code>CHANGE_PASSWORD</code>, not <code>UPDATE_CREDENTIAL</code>.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">src/app/api/profile/route.ts · writeAuditLog call</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>Copy-paste error — the route handler re-used the credential update action constant instead of defining or using a user-specific action.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Add <code>CHANGE_PASSWORD = "CHANGE_PASSWORD"</code> (or reuse <code>UPDATE_USER</code>) to the audit action enum and update the profile route.</dd>
+          <pre class="code-block">// src/lib/audit.ts — add constant
+export const AUDIT_ACTIONS = {
+  // …existing…
+  CHANGE_PASSWORD: "CHANGE_PASSWORD",
+} as const;
+
+// src/app/api/profile/route.ts — use correct action
+await writeAuditLog({
+  userId: session.user.id,
+  action: AUDIT_ACTIONS.CHANGE_PASSWORD,
+  targetType: "USER",
+  targetId: session.user.id,
+});</pre>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-004 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-004</span>
+        <span class="finding-title">In-Memory Rate Limiter Lost on Server Restart</span>
+        <span class="badge badge-low">Low</span>
+        <span class="pill pill-accepted">Accepted (MVP)</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The credential reveal rate limiter stores state in a <code>Map&lt;string, {timestamps: number[]}&gt;</code> in process memory. A server restart (crash, deploy, PM2 reload) resets all counters, allowing a user who has hit the rate limit to bypass it immediately by triggering a restart.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">src/lib/rate-limit.ts · rateLimitStore Map</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>MVP design decision — persistent rate limiting was deferred. In a single-instance deployment with process supervision, the practical exploitability is low.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>For production, replace the in-memory Map with a Redis-backed sliding window (e.g., <code>@upstash/ratelimit</code> with an Upstash Redis instance). This also enables horizontal scaling.</dd>
+          <pre class="code-block">// Future: src/lib/rate-limit.ts
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+
+const ratelimit = new Ratelimit({
+  redis: Redis.fromEnv(),
+  limiter: Ratelimit.slidingWindow(10, "15 m"),
+  prefix: "reveal",
+});</pre>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-005 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-005</span>
+        <span class="finding-title">Deprecated X-XSS-Protection Header</span>
+        <span class="badge badge-low">Low</span>
+        <span class="pill pill-open">Open</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The application sets <code>X-XSS-Protection: 1; mode=block</code>. All modern browsers (Chrome, Firefox, Edge) have removed their built-in XSS auditors and ignore this header. The header can also introduce vulnerabilities in older IE versions. It provides no security benefit and adds noise to the response.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">next.config.ts · headers() → X-XSS-Protection</span></dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Remove the <code>X-XSS-Protection</code> header entirely. XSS protection should come from a strict CSP policy (see SEC-002).</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-006 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-006</span>
+        <span class="finding-title">No Password Strength Policy for Credential Passwords</span>
+        <span class="badge badge-low">Low</span>
+        <span class="pill pill-open">Open</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>User account passwords have a strength requirement enforced at the API layer. However, the <em>credential</em> password field (the sensitive value stored encrypted in the vault) has no minimum length or complexity requirement. An operator could store a credential with password <code>123</code>, which would be encrypted but is inherently weak.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">src/app/api/credentials/route.ts · createSchema</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>The schema validates that <code>password</code> is a string but does not enforce minimum length or complexity beyond what Zod's <code>.string()</code> provides.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Add a minimum length of 8 characters (or optionally a complexity regex) to the credential password field in the Zod schema, with an appropriate UI warning.</dd>
+          <pre class="code-block">// src/app/api/credentials/route.ts
+const createSchema = z.object({
+  // …
+  password: z.string().min(8, "Credential password must be at least 8 characters"),
+});</pre>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-007 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-007</span>
+        <span class="finding-title">JWT Permissions Not Re-Validated Against DB per Request</span>
+        <span class="badge badge-info">Info</span>
+        <span class="pill pill-accepted">Accepted (JWT Design)</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>User permissions are embedded in the JWT at login time and cached until the token expires. If an admin revokes a role or removes a permission from a user, the change does not take effect until the user's JWT expires and they log in again. In high-security environments this is a known JWT trade-off vs. session-based auth.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">src/auth.ts · jwt() callback · session() callback</span></dd>
+
+          <dt>Recommended Fix (if required)</dt>
+          <dd>Reduce JWT <code>maxAge</code> to a shorter window (e.g., 15 minutes), use a refresh-token pattern, or add a server-side permission invalidation check (e.g., per-request DB lookup on privileged routes only) to ensure revocation takes effect promptly.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- SEC-008 -->
+    <div class="finding-card">
+      <div class="finding-header">
+        <span class="finding-id">SEC-008</span>
+        <span class="finding-title">Missing Strict-Transport-Security (HSTS) Header</span>
+        <span class="badge badge-info">Info</span>
+        <span class="pill pill-open">Open</span>
+      </div>
+      <div class="finding-body">
+        <dl>
+          <dt>Description</dt>
+          <dd>The application does not set the <code>Strict-Transport-Security</code> header. Without HSTS, browsers may allow plain HTTP connections on the first visit (or after the cookie is cleared), enabling a MITM attacker to downgrade the connection.</dd>
+
+          <dt>Affected File</dt>
+          <dd><span class="file-ref">next.config.ts · headers()</span></dd>
+
+          <dt>Root Cause</dt>
+          <dd>HSTS is only meaningful over HTTPS. If the app is deployed on HTTP only (local/dev), this header is irrelevant. It may have been intentionally omitted.</dd>
+
+          <dt>Recommended Fix</dt>
+          <dd>Add HSTS when deploying behind TLS. Use a conservative initial max-age and do not include <code>includeSubDomains</code> unless all sub-domains serve HTTPS.</dd>
+          <pre class="code-block">// next.config.ts — add to headers array (HTTPS deployments only)
+{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }</pre>
+        </dl>
+      </div>
+    </div>
+
+  </div><!-- /findings -->
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  POSITIVE CONTROLS                                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🛡️</span> Positive Security Controls</div>
+    <div class="positive-grid">
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">AES-256-CBC with Random IV</div>
+          <div class="pc-note">Every encrypt() call generates a fresh 16-byte IV; ciphertext stored as <code>hex(iv):base64(cipher)</code>. Identical plaintexts produce different ciphertexts.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">bcrypt Cost Factor 12</div>
+          <div class="pc-note">User passwords hashed with bcryptjs at cost 12 — well above the minimum recommended 10, resistant to GPU brute-force.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">encryptedPassword Never Returned in API</div>
+          <div class="pc-note">All credential GET responses explicitly select fields — <code>encryptedPassword</code> is never included. Only a dedicated reveal endpoint returns the decrypted value, gated by RBAC.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">Zod Schema Validation on Every Route</div>
+          <div class="pc-note">All POST/PUT/PATCH routes parse request bodies through strict Zod schemas before any database interaction, rejecting unexpected fields and invalid types.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">RBAC — 22 Granular Permissions</div>
+          <div class="pc-note">Every API route checks <code>hasPermission()</code> before processing. PROD credential reveal requires an additional <code>CREDENTIAL_REVEAL_PROD</code> permission beyond the base role.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">Comprehensive Audit Logging</div>
+          <div class="pc-note">All sensitive actions are logged: login, logout, reveal, copy, export CSV, create/update/delete for systems, environments, credentials, and users.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">server-only Guards on Sensitive Libs</div>
+          <div class="pc-note"><code>import "server-only"</code> at the top of <code>encryption.ts</code>, <code>audit.ts</code>, <code>prisma.ts</code>, and <code>rate-limit.ts</code> prevents accidental client-side bundling of secrets.</div>
+        </div>
+      </div>
+
+      <div class="positive-item">
+        <span class="check">✅</span>
+        <div>
+          <div class="pc-title">Soft Delete — Data Preserved</div>
+          <div class="pc-note">Deletes set <code>deletedAt</code> timestamp; records are never physically removed. This preserves forensic trail and prevents accidental data loss.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  FOOTER                                                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="footer">
+    <p>Generated by <strong>Claude Code</strong> · Custom skill <code>/security-scan</code> · 2026-06-15</p>
+    <p style="margin-top:0.35rem;">This report reflects a static code-level analysis. Dynamic testing (DAST, penetration testing) is recommended for production deployments.</p>
+  </div>
+
+</div><!-- /container -->
+</body>
+</html>

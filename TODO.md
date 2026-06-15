@@ -592,19 +592,19 @@ MVP ควรมีขั้นต่ำดังนี้
 
 ---
 
-### Deliverable 5 — Security Report (HTML)
+### Deliverable 5 — Security Report (HTML) ✅
 
 > ใช้ Claude Code วิเคราะห์ security แล้ว generate `security-report.html`
 
-- [ ] รัน Custom Skill `security-scan` (จาก Deliverable 3) หรือสั่ง Claude โดยตรง
-- [ ] ไฟล์ `security-report.html` ต้องครอบคลุม
-  - [ ] **Executive Summary** — ระดับความปลอดภัยโดยรวม (ดี / ปานกลาง / ต้องปรับปรุง)
-  - [ ] **Vulnerability Table** — ชื่อ, ระดับ (Critical/High/Medium/Low/Info), สาเหตุ, วิธีแก้
-  - [ ] **OWASP Top 10 Checklist** — ✅ / ⚠️ / ❌ แต่ละข้อ
-  - [ ] **Findings Detail** — อธิบายแต่ละจุดพร้อม code snippet และ recommendation
-  - [ ] **Positive Controls** — สิ่งที่ทำได้ดีแล้ว (AES-256, rate limit, audit log ฯลฯ)
-- [ ] Design ให้อ่านง่าย มี color coding ตาม severity
-- [ ] วาง `security-report.html` ที่ root ของ project
+- [x] รัน Custom Skill `security-scan` (จาก Deliverable 3) — วิเคราะห์ 11 ไฟล์ครอบคลุม auth, encryption, RBAC, rate limit, headers, data exposure
+- [x] ไฟล์ `security-report.html` ครอบคลุมครบทุกส่วน
+  - [x] **Executive Summary** — Overall Rating B+, 0 Critical, 0 High, 2 Medium, 4 Low, 2 Info, 8 Pass
+  - [x] **Vulnerability Table** — 8 findings (SEC-001..SEC-008) พร้อม severity, OWASP mapping, status
+  - [x] **OWASP Top 10 Checklist** — A01–A10 แต่ละข้อมี ✅/⚠️ และเหตุผล
+  - [x] **Findings Detail** — 8 sections พร้อม description, file:line, root cause, code fix snippet
+  - [x] **Positive Controls** — 8 items (AES-256 random IV, bcrypt-12, server-only guards, Zod, RBAC, audit log, soft delete, encryptedPassword excluded)
+- [x] Design dark-theme, color coding ตาม severity (red/orange/amber/lime/gray)
+- [x] วาง `security-report.html` ที่ root ของ project ✅
 
 ---
 
