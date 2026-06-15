@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
@@ -85,12 +86,21 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
-  await prisma.system.update({ where: { id }, data: { deletedAt: new Date(), updatedBy: session.user.id } });
+  const now = new Date();
+
+  await prisma.$transaction([
+    prisma.system.update({ where: { id }, data: { deletedAt: now, updatedBy: session.user.id } }),
+    prisma.environment.updateMany({ where: { systemId: id, deletedAt: null }, data: { deletedAt: now } }),
+    prisma.component.updateMany({ where: { systemId: id, deletedAt: null }, data: { deletedAt: now } }),
+    prisma.credential.updateMany({ where: { systemId: id, deletedAt: null }, data: { deletedAt: now } }),
+  ]);
 
   await writeAuditLog({
     userId: session.user.id, username: session.user.username,
     action: "DISABLE_SYSTEM", targetType: "SYSTEM", targetId: id, systemId: id,
   });
+
+  revalidatePath("/systems");
 
   return NextResponse.json({ success: true });
 }

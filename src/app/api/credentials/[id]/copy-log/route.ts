@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const credential = await prisma.credential.findFirst({
     where: { id, deletedAt: null },
     select: {
-      credentialName: true, systemId: true, environmentId: true,
+      credentialName: true, systemId: true, environmentId: true, componentId: true,
       environment: { select: { environmentName: true } },
     },
   });
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     targetId: id,
     systemId: credential.systemId,
     environmentId: credential.environmentId,
+    componentId: credential.componentId ?? undefined,
     credentialId: id,
     afterData: {
       credentialName: credential.credentialName,

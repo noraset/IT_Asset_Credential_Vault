@@ -9,6 +9,7 @@ import { z } from "zod";
 const createSchema = z.object({
   systemId:       z.string().min(1),
   environmentId:  z.string().min(1),
+  componentId:    z.string().optional().nullable(),
   credentialType: z.enum(["TEST_USER","ADMIN_TEST_USER","API_KEY","CLIENT_SECRET",
                            "DATABASE_USER","SFTP_USER","SERVER_SSH_USER","PARTNER_USER","TOKEN","OTHER"]),
   credentialName: z.string().min(1),
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const systemId  = searchParams.get("systemId") || undefined;
   const envId     = searchParams.get("environmentId") || undefined;
+  const componentId = searchParams.get("componentId") || undefined;
   const type      = searchParams.get("type") || undefined;
   const status    = searchParams.get("status") || undefined;
   const search    = searchParams.get("search")?.trim() || undefined;
@@ -47,6 +49,7 @@ export async function GET(req: NextRequest) {
     deletedAt: null,
     ...(systemId  ? { systemId }  : {}),
     ...(envId     ? { environmentId: envId } : {}),
+    ...(componentId ? { componentId } : {}),
     ...(type      ? { credentialType: type as never } : {}),
     ...(status    ? { status: status as never } : {}),
     ...(overdue   ? { expireDate: { lt: new Date() } } : {}),
@@ -74,6 +77,12 @@ export async function GET(req: NextRequest) {
         // encryptedPassword is intentionally omitted
         system: { select: { id: true, systemName: true, systemCode: true } },
         environment: { select: { id: true, environmentName: true } },
+        component: {
+          select: {
+            id: true, componentName: true, componentType: true,
+            url: true, domain: true, publicIp: true,
+          },
+        },
       },
     }),
     prisma.credential.count({ where }),
@@ -95,12 +104,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { password, expireDate, ...rest } = parsed.data;
+  const { password, expireDate, componentId, ...rest } = parsed.data;
+
+  const environment = await prisma.environment.findFirst({
+    where: { id: rest.environmentId, systemId: rest.systemId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!environment) {
+    return NextResponse.json({ error: "Environment ไม่อยู่ภายใต้ระบบที่เลือก" }, { status: 400 });
+  }
+
+  const normalizedComponentId = componentId?.trim() || null;
+  if (normalizedComponentId) {
+    const component = await prisma.component.findFirst({
+      where: {
+        id: normalizedComponentId,
+        systemId: rest.systemId,
+        environmentId: rest.environmentId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!component) {
+      return NextResponse.json({ error: "Component ไม่อยู่ภายใต้ Environment ที่เลือก" }, { status: 400 });
+    }
+  }
+
   const encryptedPassword = encrypt(password);
 
   const credential = await prisma.credential.create({
     data: {
       ...rest,
+      componentId: normalizedComponentId,
       encryptedPassword,
       expireDate: expireDate ? new Date(expireDate) : undefined,
       createdBy: session.user.id,
@@ -116,7 +151,9 @@ export async function POST(req: NextRequest) {
     userId: session.user.id, username: session.user.username,
     action: "CREATE_CREDENTIAL", targetType: "CREDENTIAL",
     targetId: credential.id, systemId: rest.systemId,
-    environmentId: rest.environmentId, credentialId: credential.id,
+    environmentId: rest.environmentId,
+    componentId: normalizedComponentId ?? undefined,
+    credentialId: credential.id,
     afterData: { ...credential, password: "[REDACTED]" },
     ipAddress: ip(req),
   });

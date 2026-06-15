@@ -10,6 +10,7 @@ interface AuditParams {
   targetId?: string;
   systemId?: string;
   environmentId?: string;
+  componentId?: string;
   credentialId?: string;
   ipAddress?: string;
   reason?: string;

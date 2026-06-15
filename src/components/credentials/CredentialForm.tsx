@@ -8,6 +8,7 @@ import { CREDENTIAL_TYPE_OPTIONS } from "./CredentialTypeBadge";
 interface FormData {
   systemId: string;
   environmentId: string;
+  componentId: string;
   credentialType: string;
   credentialName: string;
   username: string;
@@ -21,13 +22,20 @@ interface FormData {
 }
 
 const EMPTY: FormData = {
-  systemId: "", environmentId: "", credentialType: "TEST_USER",
+  systemId: "", environmentId: "", componentId: "", credentialType: "TEST_USER",
   credentialName: "", username: "", password: "", role: "", purpose: "",
   owner: "", expireDate: "", status: "ACTIVE", remark: "",
 };
 
 type System = { id: string; systemName: string; systemCode: string };
 type Env    = { id: string; environmentName: string };
+type Component = {
+  id: string;
+  componentName: string;
+  componentType: string;
+  domain: string | null;
+  url: string | null;
+};
 
 interface Props {
   systems: System[];
@@ -47,6 +55,7 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState<FormData>({ ...EMPTY, ...initialData });
   const [environments, setEnvironments] = useState<Env[]>([]);
+  const [components, setComponents] = useState<Component[]>([]);
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,16 +65,28 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
 
   // Load environments when systemId changes
   useEffect(() => {
-    if (!form.systemId) { setEnvironments([]); return; }
+    if (!form.systemId) return;
     fetch(`/api/systems/${form.systemId}/environments`)
       .then((r) => r.json())
       .then((data: Env[]) => {
         setEnvironments(data);
         if (!data.find((e) => e.id === form.environmentId)) {
-          setForm((p) => ({ ...p, environmentId: data[0]?.id ?? "" }));
+          setForm((p) => ({ ...p, environmentId: data[0]?.id ?? "", componentId: "" }));
         }
       });
-  }, [form.systemId]);
+  }, [form.systemId, form.environmentId]);
+
+  useEffect(() => {
+    if (!form.environmentId) return;
+    fetch(`/api/environments/${form.environmentId}/components`)
+      .then((r) => r.json())
+      .then((data: Component[]) => {
+        setComponents(data);
+        if (form.componentId && !data.find((c) => c.id === form.componentId)) {
+          setForm((p) => ({ ...p, componentId: "" }));
+        }
+      });
+  }, [form.environmentId, form.componentId]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -113,12 +134,16 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
       {/* System & Environment */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">ระบบและ Environment</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-medium text-gray-400 mb-1">
               ระบบ <span className="text-red-400">*</span>
             </label>
-            <select value={form.systemId} onChange={(e) => set("systemId", e.target.value)}
+            <select value={form.systemId} onChange={(e) => {
+              setEnvironments([]);
+              setComponents([]);
+              setForm((p) => ({ ...p, systemId: e.target.value, environmentId: "", componentId: "" }));
+            }}
               disabled={mode === "edit" || pending}
               className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm
                          focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40">
@@ -132,13 +157,32 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
             <label className="block text-xs font-medium text-gray-400 mb-1">
               Environment <span className="text-red-400">*</span>
             </label>
-            <select value={form.environmentId} onChange={(e) => set("environmentId", e.target.value)}
+            <select value={form.environmentId} onChange={(e) => {
+              setComponents([]);
+              setForm((p) => ({ ...p, environmentId: e.target.value, componentId: "" }));
+            }}
               disabled={!form.systemId || pending}
               className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm
                          focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40">
               <option value="">— เลือก Environment —</option>
               {environments.map((e) => (
                 <option key={e.id} value={e.id}>{e.environmentName}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-1">
+              Component / Endpoint <span className="text-gray-600 font-normal">(optional)</span>
+            </label>
+            <select value={form.componentId} onChange={(e) => set("componentId", e.target.value)}
+              disabled={!form.environmentId || pending}
+              className="w-full bg-gray-800 border border-gray-700 text-white rounded-lg px-3 py-2 text-sm
+                         focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40">
+              <option value="">Environment Level</option>
+              {components.map((component) => (
+                <option key={component.id} value={component.id}>
+                  {component.componentName}{component.domain ? ` (${component.domain})` : ""}
+                </option>
               ))}
             </select>
           </div>

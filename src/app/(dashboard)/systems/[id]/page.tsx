@@ -7,17 +7,11 @@ import EnvironmentBadge from "@/components/environments/EnvironmentBadge";
 import EnvActions from "./EnvActions";
 import SystemCredentials from "@/components/credentials/SystemCredentials";
 import SystemDeleteButton from "@/components/systems/SystemDeleteButton";
+import EnvironmentComponents from "@/components/environments/EnvironmentComponents";
 import Link from "next/link";
 import {
   ChevronRight, ExternalLink, Pencil, Server, KeyRound,
-  Globe, Cpu, Database, Network,
 } from "lucide-react";
-
-const SERVER_TYPE_LABEL: Record<string, string> = {
-  WEB_SERVER: "Web Server", APP_SERVER: "App Server", API_SERVER: "API Server",
-  DB_SERVER: "DB Server", FILE_SERVER: "File Server", REDIS: "Redis",
-  QUEUE: "Queue", BATCH_JOB: "Batch Job", SFTP: "SFTP",
-};
 
 function InfoRow({ label, value, link }: { label: string; value?: string | null; link?: boolean }) {
   if (!value) return (
@@ -51,7 +45,16 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
   const system = await prisma.system.findFirst({
     where: { id, deletedAt: null },
     include: {
-      environments: { where: { deletedAt: null }, orderBy: { environmentName: "asc" } },
+      environments: {
+        where: { deletedAt: null },
+        orderBy: { environmentName: "asc" },
+        include: {
+          components: {
+            where: { deletedAt: null },
+            orderBy: { componentName: "asc" },
+          },
+        },
+      },
       _count: { select: { credentials: true } },
     },
   });
@@ -63,6 +66,7 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
   const canAddEnv         = hasPermission(perms, PERMISSIONS.ENVIRONMENT_CREATE);
   const canEditEnv        = hasPermission(perms, PERMISSIONS.ENVIRONMENT_EDIT);
   const canDisableEnv     = hasPermission(perms, PERMISSIONS.ENVIRONMENT_DISABLE);
+  const canManageComponent = canEditEnv;
   const canViewCred       = hasPermission(perms, PERMISSIONS.CREDENTIAL_VIEW);
   const canCreateCred     = hasPermission(perms, PERMISSIONS.CREDENTIAL_CREATE);
   const canEditCred       = hasPermission(perms, PERMISSIONS.CREDENTIAL_EDIT);
@@ -176,11 +180,6 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
                   <div className="flex items-center gap-3">
                     <EnvironmentBadge type={env.environmentName} />
                     <StatusBadge status={env.status} />
-                    {env.serverType && (
-                      <span className="text-xs text-gray-500 flex items-center gap-1">
-                        <Cpu className="w-3 h-3" />{SERVER_TYPE_LABEL[env.serverType] ?? env.serverType}
-                      </span>
-                    )}
                   </div>
                   <EnvActions
                     envId={env.id}
@@ -191,50 +190,15 @@ export default async function SystemDetailPage({ params }: { params: Promise<{ i
                   />
                 </div>
 
-                {/* URLs */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-                  {[
-                    { icon: Globe, label: "Web", val: env.webUrl },
-                    { icon: Cpu,   label: "API", val: env.apiUrl },
-                    { icon: Globe, label: "Admin", val: env.adminUrl },
-                    { icon: Globe, label: "Health", val: env.healthCheckUrl },
-                  ].map(({ icon: Icon, label, val }) => val ? (
-                    <div key={label} className="min-w-0">
-                      <div className="text-xs text-gray-500 mb-0.5 flex items-center gap-1">
-                        <Icon className="w-3 h-3" />{label}
-                      </div>
-                      <a href={val} target="_blank" rel="noopener noreferrer"
-                        className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors">
-                        <span className="truncate">{val.replace(/^https?:\/\//, "")}</span>
-                        <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
-                      </a>
-                    </div>
-                  ) : null)}
-                </div>
-
-                {/* Network + Server grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {[
-                    { icon: Network, label: "Domain",   val: env.domain },
-                    { icon: Network, label: "Public IP", val: env.publicIp },
-                    { icon: Network, label: "Local IP",  val: env.localIp },
-                    { icon: Server,  label: "Server",    val: env.serverName },
-                    { icon: Database,label: "Port",      val: env.port },
-                    { icon: Database,label: "Database",  val: env.databaseName },
-                    { icon: Server,  label: "SFTP Path", val: env.sftpPath },
-                  ].map(({ icon: Icon, label, val }) => val ? (
-                    <div key={label}>
-                      <div className="text-xs text-gray-500 mb-0.5 flex items-center gap-1">
-                        <Icon className="w-3 h-3" />{label}
-                      </div>
-                      <div className="text-xs text-gray-300 font-mono">{val}</div>
-                    </div>
-                  ) : null)}
-                </div>
-
                 {env.remark && (
                   <p className="text-xs text-gray-500 mt-3 pt-3 border-t border-gray-800">{env.remark}</p>
                 )}
+
+                <EnvironmentComponents
+                  environmentId={env.id}
+                  initialComponents={env.components}
+                  canManage={canManageComponent}
+                />
               </div>
             ))}
           </div>

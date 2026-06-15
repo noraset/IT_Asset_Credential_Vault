@@ -34,6 +34,25 @@ enum ServerType {
   SFTP
 }
 
+enum ComponentType {
+  FRONTEND_WEB
+  API_SERVICE
+  GATEWAY
+  BACKOFFICE
+  DEMO_WEB
+  ADMIN_PORTAL
+  MOBILE_API
+  PARTNER_API
+  INTERNAL_SERVICE
+  BATCH_SERVICE
+  DATABASE
+  REDIS
+  QUEUE
+  SFTP
+  FILE_STORAGE
+  OTHER
+}
+
 enum CredentialType {
   TEST_USER
   ADMIN_TEST_USER
@@ -69,6 +88,9 @@ enum AuditAction {
   CREATE_ENVIRONMENT
   UPDATE_ENVIRONMENT
   DISABLE_ENVIRONMENT
+  CREATE_COMPONENT
+  UPDATE_COMPONENT
+  DISABLE_COMPONENT
   CREATE_CREDENTIAL
   UPDATE_CREDENTIAL
   DISABLE_CREDENTIAL
@@ -81,6 +103,7 @@ enum AuditAction {
 enum AuditTargetType {
   SYSTEM
   ENVIRONMENT
+  COMPONENT
   CREDENTIAL
   USER
   ROLE
@@ -166,6 +189,7 @@ model System {
   deletedAt      DateTime?    @map("deleted_at")
 
   environments Environment[]
+  components   Component[]
   credentials  Credential[]
   auditLogs    AuditLog[]
 
@@ -176,18 +200,6 @@ model Environment {
   id              String          @id @default(cuid())
   systemId        String          @map("system_id")
   environmentName EnvironmentType @map("environment_name")
-  webUrl          String?         @map("web_url")
-  apiUrl          String?         @map("api_url")
-  adminUrl        String?         @map("admin_url")
-  domain          String?
-  publicIp        String?         @map("public_ip")
-  localIp         String?         @map("local_ip")
-  serverName      String?         @map("server_name")
-  serverType      ServerType?     @map("server_type")
-  port            String?
-  databaseName    String?         @map("database_name")
-  sftpPath        String?         @map("sftp_path")
-  healthCheckUrl  String?         @map("health_check_url")
   status          SystemStatus    @default(ACTIVE)
   remark          String?
   createdBy       String          @map("created_by")
@@ -197,16 +209,51 @@ model Environment {
   deletedAt       DateTime?       @map("deleted_at")
 
   system      System       @relation(fields: [systemId], references: [id])
+  components  Component[]
   credentials Credential[]
   auditLogs   AuditLog[]
 
+  @@unique([systemId, environmentName])
   @@map("environments")
+}
+
+model Component {
+  id            String        @id @default(cuid())
+  systemId      String        @map("system_id")
+  environmentId String        @map("environment_id")
+  componentName String        @map("component_name")
+  componentType ComponentType @map("component_type")
+  url           String?
+  domain        String?
+  publicIp      String?       @map("public_ip")
+  localIp       String?       @map("local_ip")
+  port          String?
+  serverName    String?       @map("server_name")
+  serverType    ServerType?   @map("server_type")
+  status        SystemStatus  @default(ACTIVE)
+  remark        String?
+  createdBy     String        @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedBy     String?       @map("updated_by")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  deletedAt     DateTime?     @map("deleted_at")
+
+  system      System       @relation(fields: [systemId], references: [id])
+  environment Environment  @relation(fields: [environmentId], references: [id])
+  credentials Credential[]
+  auditLogs   AuditLog[]
+
+  @@unique([environmentId, domain])
+  @@index([systemId])
+  @@index([environmentId])
+  @@map("components")
 }
 
 model Credential {
   id                String           @id @default(cuid())
   systemId          String           @map("system_id")
   environmentId     String           @map("environment_id")
+  componentId       String?          @map("component_id")
   credentialType    CredentialType   @map("credential_type")
   credentialName    String           @map("credential_name")
   username          String
@@ -225,8 +272,10 @@ model Credential {
 
   system      System      @relation(fields: [systemId], references: [id])
   environment Environment @relation(fields: [environmentId], references: [id])
+  component   Component?  @relation(fields: [componentId], references: [id])
   auditLogs   AuditLog[]
 
+  @@index([componentId])
   @@map("credentials")
 }
 
@@ -239,6 +288,7 @@ model AuditLog {
   targetId      String?          @map("target_id")
   systemId      String?          @map("system_id")
   environmentId String?          @map("environment_id")
+  componentId   String?          @map("component_id")
   credentialId  String?          @map("credential_id")
   ipAddress     String?          @map("ip_address")
   reason        String?
@@ -249,12 +299,14 @@ model AuditLog {
   user        User?        @relation(fields: [userId], references: [id])
   system      System?      @relation(fields: [systemId], references: [id])
   environment Environment? @relation(fields: [environmentId], references: [id])
+  component   Component?   @relation(fields: [componentId], references: [id])
   credential  Credential?  @relation(fields: [credentialId], references: [id])
 
   @@index([userId])
   @@index([action])
   @@index([systemId])
   @@index([environmentId])
+  @@index([componentId])
   @@index([createdAt])
   @@map("audit_logs")
 }

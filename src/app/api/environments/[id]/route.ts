@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
@@ -6,18 +7,6 @@ import { writeAuditLog } from "@/lib/audit";
 import { z } from "zod";
 
 const updateSchema = z.object({
-  webUrl:         z.string().url().optional().or(z.literal("")),
-  apiUrl:         z.string().url().optional().or(z.literal("")),
-  adminUrl:       z.string().url().optional().or(z.literal("")),
-  healthCheckUrl: z.string().url().optional().or(z.literal("")),
-  domain:         z.string().optional(),
-  publicIp:       z.string().optional(),
-  localIp:        z.string().optional(),
-  serverName:     z.string().optional(),
-  serverType:     z.enum(["WEB_SERVER","APP_SERVER","API_SERVER","DB_SERVER","FILE_SERVER","REDIS","QUEUE","BATCH_JOB","SFTP"]).optional().or(z.literal("")),
-  port:           z.string().optional(),
-  databaseName:   z.string().optional(),
-  sftpPath:       z.string().optional(),
   status:         z.enum(["ACTIVE","INACTIVE","DEPRECATED"]).optional(),
   remark:         z.string().optional(),
 });
@@ -43,11 +32,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { serverType, ...rest } = parsed.data;
   const updateData = {
-    ...rest,
+    ...parsed.data,
     updatedBy: session.user.id,
-    ...(serverType !== undefined ? { serverType: serverType || null } : {}),
   };
 
   const env = await prisma.environment.update({ where: { id }, data: updateData });
@@ -63,6 +50,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     beforeData: before, afterData: env, ipAddress: ip(req),
   });
 
+  revalidatePath(`/systems/${env.systemId}`);
+
   return NextResponse.json(env);
 }
 
@@ -77,16 +66,25 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const env = await prisma.environment.findFirst({ where: { id, deletedAt: null } });
   if (!env) return NextResponse.json({ error: "ไม่พบ Environment" }, { status: 404 });
 
-  await prisma.environment.update({
-    where: { id },
-    data: { deletedAt: new Date(), updatedBy: session.user.id },
-  });
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.environment.update({
+      where: { id },
+      data: { deletedAt: now, updatedBy: session.user.id },
+    }),
+    prisma.component.updateMany({
+      where: { environmentId: id, deletedAt: null },
+      data: { deletedAt: now, updatedBy: session.user.id },
+    }),
+  ]);
 
   await writeAuditLog({
     userId: session.user.id, username: session.user.username,
     action: "DISABLE_ENVIRONMENT", targetType: "ENVIRONMENT",
     targetId: id, systemId: env.systemId, environmentId: id,
   });
+
+  revalidatePath(`/systems/${env.systemId}`);
 
   return NextResponse.json({ success: true });
 }

@@ -50,18 +50,6 @@ export default async function EditEnvironmentPage({
         envId={envId}
         initialData={{
           environmentName: env.environmentName,
-          webUrl: env.webUrl ?? "",
-          apiUrl: env.apiUrl ?? "",
-          adminUrl: env.adminUrl ?? "",
-          healthCheckUrl: env.healthCheckUrl ?? "",
-          domain: env.domain ?? "",
-          publicIp: env.publicIp ?? "",
-          localIp: env.localIp ?? "",
-          serverName: env.serverName ?? "",
-          serverType: env.serverType ?? "",
-          port: env.port ?? "",
-          databaseName: env.databaseName ?? "",
-          sftpPath: env.sftpPath ?? "",
           status: env.status,
           remark: env.remark ?? "",
         }}

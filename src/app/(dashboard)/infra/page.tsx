@@ -25,14 +25,19 @@ export default async function InfraPage({
 
   const { env, search, status } = await searchParams;
 
-  const environments = await prisma.environment.findMany({
+  const components = await prisma.component.findMany({
     where: {
       deletedAt: null,
-      ...(env ? { environmentName: env as "DEV" | "SIT" | "UAT" | "PRE_PROD" | "PROD" } : {}),
+      environment: {
+        deletedAt: null,
+        ...(env ? { environmentName: env as "DEV" | "SIT" | "UAT" | "PRE_PROD" | "PROD" } : {}),
+      },
       ...(status ? { status: status as "ACTIVE" | "INACTIVE" | "DEPRECATED" } : {}),
       ...(search
         ? {
             OR: [
+              { componentName: { contains: search, mode: "insensitive" } },
+              { url:        { contains: search, mode: "insensitive" } },
               { domain:     { contains: search, mode: "insensitive" } },
               { publicIp:   { contains: search, mode: "insensitive" } },
               { localIp:    { contains: search, mode: "insensitive" } },
@@ -43,8 +48,11 @@ export default async function InfraPage({
           }
         : {}),
     },
-    include: { system: { select: { id: true, systemName: true, systemCode: true } } },
-    orderBy: [{ system: { systemName: "asc" } }, { environmentName: "asc" }],
+    include: {
+      system: { select: { id: true, systemName: true, systemCode: true } },
+      environment: { select: { id: true, environmentName: true } },
+    },
+    orderBy: [{ system: { systemName: "asc" } }, { componentName: "asc" }],
   });
 
   return (
@@ -52,7 +60,7 @@ export default async function InfraPage({
       <div>
         <h2 className="text-xl font-bold text-white">Server / Infrastructure</h2>
         <p className="text-sm text-gray-400 mt-0.5">
-          Environment ทั้งหมด {environments.length} รายการ
+          Components / Endpoints ทั้งหมด {components.length} รายการ
         </p>
       </div>
 
@@ -75,56 +83,50 @@ export default async function InfraPage({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800/60">
-            {environments.map((e) => (
-              <tr key={e.id} className="hover:bg-gray-800/30 transition-colors">
+            {components.map((component) => (
+              <tr key={component.id} className="hover:bg-gray-800/30 transition-colors">
                 <td className="px-4 py-3">
-                  <Link href={`/systems/${e.system.id}`}
+                  <Link href={`/systems/${component.system.id}`}
                     className="text-blue-400 hover:text-blue-300 font-medium transition-colors">
-                    {e.system.systemName}
+                    {component.system.systemName}
                   </Link>
-                  <div className="font-mono text-gray-600 mt-0.5">{e.system.systemCode}</div>
+                  <div className="font-mono text-gray-600 mt-0.5">{component.system.systemCode}</div>
                 </td>
-                <td className="px-4 py-3"><EnvironmentBadge type={e.environmentName} /></td>
+                <td className="px-4 py-3"><EnvironmentBadge type={component.environment.environmentName} /></td>
                 <td className="px-4 py-3 max-w-[180px]">
-                  {e.webUrl && (
-                    <a href={e.webUrl} target="_blank" rel="noopener noreferrer"
+                  {component.url && (
+                    <a href={component.url} target="_blank" rel="noopener noreferrer"
                       className="flex items-center gap-1 text-blue-400 hover:text-blue-300 truncate">
                       <Globe className="w-3 h-3 flex-shrink-0" />
-                      <span className="truncate">{e.webUrl.replace(/^https?:\/\//, "")}</span>
+                      <span className="truncate">{component.url.replace(/^https?:\/\//, "")}</span>
                       <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
                     </a>
                   )}
-                  {e.apiUrl && (
-                    <a href={e.apiUrl} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-gray-400 hover:text-gray-300 truncate mt-0.5">
-                      <span className="text-gray-600">API:</span>
-                      <span className="truncate">{e.apiUrl.replace(/^https?:\/\//, "")}</span>
-                    </a>
-                  )}
-                  {!e.webUrl && !e.apiUrl && <span className="text-gray-600">—</span>}
+                  <div className="text-gray-500 mt-0.5 truncate">{component.componentName}</div>
+                  {!component.url && <span className="text-gray-600">—</span>}
                 </td>
-                <td className="px-4 py-3 font-mono text-gray-300">{e.domain || "—"}</td>
+                <td className="px-4 py-3 font-mono text-gray-300">{component.domain || "—"}</td>
                 <td className="px-4 py-3 font-mono text-gray-300">
-                  {e.publicIp ? (
-                    <span className="flex items-center gap-1"><Network className="w-3 h-3 text-gray-500" />{e.publicIp}</span>
+                  {component.publicIp ? (
+                    <span className="flex items-center gap-1"><Network className="w-3 h-3 text-gray-500" />{component.publicIp}</span>
                   ) : "—"}
                 </td>
-                <td className="px-4 py-3 font-mono text-gray-300">{e.localIp || "—"}</td>
+                <td className="px-4 py-3 font-mono text-gray-300">{component.localIp || "—"}</td>
                 <td className="px-4 py-3 font-mono text-gray-300">
-                  {e.serverName ? (
-                    <span className="flex items-center gap-1"><Server className="w-3 h-3 text-gray-500" />{e.serverName}</span>
+                  {component.serverName ? (
+                    <span className="flex items-center gap-1"><Server className="w-3 h-3 text-gray-500" />{component.serverName}</span>
                   ) : "—"}
                 </td>
                 <td className="px-4 py-3 text-gray-400">
-                  {e.serverType ? SERVER_TYPE_LABEL[e.serverType] ?? e.serverType : "—"}
+                  {component.serverType ? SERVER_TYPE_LABEL[component.serverType] ?? component.serverType : component.componentType}
                 </td>
-                <td className="px-4 py-3 font-mono text-gray-300">{e.port || "—"}</td>
-                <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
+                <td className="px-4 py-3 font-mono text-gray-300">{component.port || "—"}</td>
+                <td className="px-4 py-3"><StatusBadge status={component.status} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {environments.length === 0 && (
+        {components.length === 0 && (
           <div className="text-center py-14 text-gray-600">
             <Server className="w-8 h-8 mx-auto mb-2 opacity-30" />
             <p className="text-sm">ไม่พบ Environment ที่ตรงกับเงื่อนไข</p>

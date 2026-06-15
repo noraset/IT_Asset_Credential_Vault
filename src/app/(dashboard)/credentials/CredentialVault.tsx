@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Search, Plus, SlidersHorizontal, ChevronLeft, ChevronRight, AlertTriangle, Clock, Download } from "lucide-react";
+import { Search, Plus, SlidersHorizontal, ChevronLeft, ChevronRight, AlertTriangle, Download } from "lucide-react";
 import CredentialTypeBadge, { CREDENTIAL_TYPE_OPTIONS } from "@/components/credentials/CredentialTypeBadge";
 import CredentialStatusBadge from "@/components/credentials/CredentialStatusBadge";
 import CredentialActions from "@/components/credentials/CredentialActions";
@@ -21,6 +21,14 @@ interface Credential {
   status: string;
   system: { id: string; systemName: string; systemCode: string };
   environment: { id: string; environmentName: string };
+  component: {
+    id: string;
+    componentName: string;
+    componentType: string;
+    url: string | null;
+    domain: string | null;
+    publicIp: string | null;
+  } | null;
 }
 
 interface Props {
@@ -85,7 +93,10 @@ export default function CredentialVault({
     }
   }, [search, systemId, type, status, overdue]);
 
-  useEffect(() => { fetchCredentials(1); }, [fetchCredentials]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => { void fetchCredentials(1); }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [fetchCredentials]);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -198,7 +209,7 @@ export default function CredentialVault({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-800 text-left">
-                  <th className="px-4 py-3 text-xs font-medium text-gray-400 whitespace-nowrap">ระบบ / Env</th>
+                  <th className="px-4 py-3 text-xs font-medium text-gray-400 whitespace-nowrap">ระบบ / Env / Component</th>
                   <th className="px-4 py-3 text-xs font-medium text-gray-400 whitespace-nowrap">ประเภท</th>
                   <th className="px-4 py-3 text-xs font-medium text-gray-400">ชื่อ</th>
                   <th className="px-4 py-3 text-xs font-medium text-gray-400">Username</th>
@@ -215,7 +226,14 @@ export default function CredentialVault({
                     <tr key={cred.id} className="hover:bg-gray-800/40 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-white text-xs whitespace-nowrap">{cred.system.systemName}</div>
-                        <div className="mt-1"><EnvironmentBadge type={cred.environment.environmentName} /></div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <EnvironmentBadge type={cred.environment.environmentName} />
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1 max-w-[220px] truncate">
+                          {cred.component
+                            ? `${cred.component.componentName}${cred.component.domain ? ` · ${cred.component.domain}` : ""}`
+                            : "Environment Level"}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <CredentialTypeBadge type={cred.credentialType} />

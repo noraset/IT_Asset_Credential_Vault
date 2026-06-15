@@ -16,12 +16,18 @@ export async function GET() {
     where: { deletedAt: null },
     orderBy: [{ system: { systemName: "asc" } }, { environmentName: "asc" }],
     select: {
-      environmentName: true, webUrl: true, apiUrl: true, adminUrl: true,
-      domain: true, publicIp: true, localIp: true, serverName: true,
-      serverType: true, port: true, databaseName: true, sftpPath: true,
-      healthCheckUrl: true, status: true, remark: true,
+      environmentName: true, status: true, remark: true,
       createdAt: true, updatedAt: true,
       system: { select: { systemCode: true, systemName: true } },
+      components: {
+        where: { deletedAt: null },
+        orderBy: { componentName: "asc" },
+        select: {
+          componentName: true, componentType: true, url: true, domain: true,
+          publicIp: true, localIp: true, serverName: true, serverType: true,
+          port: true, status: true, remark: true,
+        },
+      },
     },
   });
 
@@ -35,26 +41,28 @@ export async function GET() {
 
   const header = csvRow([
     "SystemCode", "SystemName", "Environment",
-    "WebURL", "APIURL", "AdminURL",
+    "ComponentName", "ComponentType", "URL",
     "Domain", "PublicIP", "LocalIP",
     "ServerName", "ServerType", "Port",
-    "DatabaseName", "SFTPPath", "HealthCheckURL",
-    "Status", "Remark", "CreatedAt", "UpdatedAt",
+    "EnvironmentStatus", "ComponentStatus", "EnvironmentRemark", "ComponentRemark",
+    "CreatedAt", "UpdatedAt",
   ]);
 
   const lines = [
     header,
-    ...environments.map((e) =>
-      csvRow([
-        e.system.systemCode, e.system.systemName, e.environmentName,
-        e.webUrl, e.apiUrl, e.adminUrl,
-        e.domain, e.publicIp, e.localIp,
-        e.serverName, e.serverType, e.port,
-        e.databaseName, e.sftpPath, e.healthCheckUrl,
-        e.status, e.remark,
-        e.createdAt.toISOString(), e.updatedAt.toISOString(),
-      ])
-    ),
+    ...environments.flatMap((e) => {
+      const rows = e.components.length > 0 ? e.components : [null];
+      return rows.map((component) =>
+        csvRow([
+          e.system.systemCode, e.system.systemName, e.environmentName,
+          component?.componentName, component?.componentType, component?.url,
+          component?.domain, component?.publicIp, component?.localIp,
+          component?.serverName, component?.serverType, component?.port,
+          e.status, component?.status, e.remark, component?.remark,
+          e.createdAt.toISOString(), e.updatedAt.toISOString(),
+        ])
+      );
+    }),
   ];
 
   const csv = lines.join("\r\n");

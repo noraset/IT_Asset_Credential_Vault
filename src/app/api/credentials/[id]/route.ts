@@ -17,6 +17,7 @@ const updateSchema = z.object({
   status:         z.enum(["ACTIVE","EXPIRED","DISABLED"]).optional(),
   remark:         z.string().optional(),
   environmentId:  z.string().optional(),
+  componentId:    z.string().optional().nullable(),
 });
 
 function ip(req: NextRequest) {
@@ -40,6 +41,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       createdBy: true, createdAt: true, updatedBy: true, updatedAt: true,
       system:      { select: { id: true, systemName: true, systemCode: true } },
       environment: { select: { id: true, environmentName: true } },
+      component: {
+        select: {
+          id: true, componentName: true, componentType: true,
+          url: true, domain: true, publicIp: true,
+        },
+      },
       // encryptedPassword intentionally omitted
     },
   });
@@ -65,9 +72,38 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { password, expireDate, ...rest } = parsed.data;
+  const { password, expireDate, componentId, environmentId, ...rest } = parsed.data;
+  const nextEnvironmentId = environmentId ?? before.environmentId;
+  if (environmentId) {
+    const environment = await prisma.environment.findFirst({
+      where: { id: environmentId, systemId: before.systemId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!environment) {
+      return NextResponse.json({ error: "Environment ไม่อยู่ภายใต้ระบบเดิม" }, { status: 400 });
+    }
+  }
+
+  const normalizedComponentId = componentId === undefined ? undefined : componentId?.trim() || null;
+  if (normalizedComponentId) {
+    const component = await prisma.component.findFirst({
+      where: {
+        id: normalizedComponentId,
+        systemId: before.systemId,
+        environmentId: nextEnvironmentId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!component) {
+      return NextResponse.json({ error: "Component ไม่อยู่ภายใต้ Environment ที่เลือก" }, { status: 400 });
+    }
+  }
+
   const updateData: Record<string, unknown> = {
     ...rest,
+    ...(environmentId !== undefined ? { environmentId } : {}),
+    ...(normalizedComponentId !== undefined ? { componentId: normalizedComponentId } : {}),
     updatedBy: session.user.id,
   };
   if (password) updateData.encryptedPassword = encrypt(password);
@@ -88,7 +124,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   await writeAuditLog({
     userId: session.user.id, username: session.user.username,
     action, targetType: "CREDENTIAL", targetId: id,
-    systemId: before.systemId, environmentId: before.environmentId, credentialId: id,
+    systemId: before.systemId,
+    environmentId: nextEnvironmentId,
+    componentId: normalizedComponentId === undefined ? before.componentId ?? undefined : normalizedComponentId ?? undefined,
+    credentialId: id,
     beforeData: { ...before, encryptedPassword: "[REDACTED]" },
     afterData:  { ...credential, password: "[REDACTED]" },
     ipAddress: ip(req),

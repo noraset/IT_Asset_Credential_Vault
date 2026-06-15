@@ -20,7 +20,7 @@ export default async function EditCredentialPage({ params }: { params: Promise<{
         id: true, credentialType: true, credentialName: true,
         username: true, role: true, purpose: true, owner: true,
         expireDate: true, status: true, remark: true,
-        systemId: true, environmentId: true,
+        systemId: true, environmentId: true, componentId: true,
       },
     }),
     prisma.system.findMany({
@@ -35,6 +35,7 @@ export default async function EditCredentialPage({ params }: { params: Promise<{
   const initialData = {
     systemId:       credential.systemId,
     environmentId:  credential.environmentId,
+    componentId:    credential.componentId ?? "",
     credentialType: credential.credentialType,
     credentialName: credential.credentialName,
     username:       credential.username,

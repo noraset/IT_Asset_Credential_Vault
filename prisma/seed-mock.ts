@@ -114,6 +114,20 @@ type EnvDef = {
   port?: string; databaseName?: string; healthCheckUrl?: string; status?: string; remark?: string;
 };
 
+function componentTypeFromEnv(env: EnvDef) {
+  if (env.adminUrl) return "BACKOFFICE";
+  if (env.apiUrl) return "API_SERVICE";
+  if (env.webUrl) return "FRONTEND_WEB";
+  if (env.serverType === "DB_SERVER") return "DATABASE";
+  if (env.serverType === "FILE_SERVER") return "FILE_STORAGE";
+  if (env.serverType === "SFTP") return "SFTP";
+  return "OTHER";
+}
+
+function urlFromEnv(env: EnvDef) {
+  return env.adminUrl ?? env.webUrl ?? env.apiUrl ?? env.healthCheckUrl;
+}
+
 const ENVIRONMENTS: Record<string, EnvDef[]> = {
   HRS: [
     {
@@ -459,26 +473,73 @@ async function main() {
     const envMap: Record<string, string> = {};
 
     for (const e of envDefs) {
-      const { status, ...rest } = e as EnvDef & { status?: string };
-      const env = await prisma.environment.create({
-        data: {
-          ...rest,
-          status: (status as "ACTIVE" | "INACTIVE" | undefined) ?? "ACTIVE",
+      const envStatus = (e.status as "ACTIVE" | "INACTIVE" | "DEPRECATED" | undefined) ?? "ACTIVE";
+      const env = await prisma.environment.upsert({
+        where: {
+          systemId_environmentName: {
+            systemId: system.id,
+            environmentName: e.environmentName,
+          },
+        },
+        update: {
+          status: envStatus,
+          remark: e.remark,
+          updatedBy: createdById,
+        },
+        create: {
+          environmentName: e.environmentName,
+          status: envStatus,
+          remark: e.remark,
           systemId: system.id,
           createdBy: createdById,
+          updatedBy: createdById,
         },
       });
       envMap[e.environmentName] = env.id;
+
+      if (e.domain || e.webUrl || e.apiUrl || e.adminUrl || e.publicIp || e.localIp || e.serverName) {
+        const existingComponent = e.domain
+          ? await prisma.component.findFirst({ where: { environmentId: env.id, domain: e.domain }, select: { id: true } })
+          : null;
+        const componentData = {
+          systemId: system.id,
+          environmentId: env.id,
+          componentName: `${sys.systemCode} ${e.environmentName} ${componentTypeFromEnv(e).replaceAll("_", " ")}`,
+          componentType: componentTypeFromEnv(e) as "FRONTEND_WEB" | "API_SERVICE" | "BACKOFFICE" | "DATABASE" | "FILE_STORAGE" | "SFTP" | "OTHER",
+          url: urlFromEnv(e),
+          domain: e.domain,
+          publicIp: e.publicIp,
+          localIp: e.localIp,
+          port: e.port,
+          serverName: e.serverName,
+          serverType: e.serverType,
+          status: envStatus,
+          remark: [e.remark, e.databaseName ? `Database: ${e.databaseName}` : ""].filter(Boolean).join(" | ") || undefined,
+          updatedBy: createdById,
+        };
+
+        if (existingComponent) {
+          await prisma.component.update({ where: { id: existingComponent.id }, data: componentData });
+        } else {
+          await prisma.component.create({ data: { ...componentData, createdBy: createdById } });
+        }
+      }
     }
 
     const credDefs = CREDENTIALS[sys.systemCode] ?? [];
     for (const c of credDefs) {
       const environmentId = envMap[c.envName];
       if (!environmentId) { console.warn(`  Env ${c.envName} not found for ${sys.systemCode}, skipping credential`); continue; }
-      const { envName, password, expireDate, status, ...rest } = c;
+      const { password, expireDate, status } = c;
       await prisma.credential.create({
         data: {
-          ...rest,
+          credentialType: c.credentialType,
+          credentialName: c.credentialName,
+          username: c.username,
+          role: c.role,
+          purpose: c.purpose,
+          owner: c.owner,
+          remark: c.remark,
           encryptedPassword: encrypt(password),
           expireDate: expireDate ? new Date(expireDate) : undefined,
           status: status ?? "ACTIVE",

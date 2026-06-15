@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
@@ -7,18 +8,6 @@ import { z } from "zod";
 
 const createSchema = z.object({
   environmentName: z.enum(["DEV", "SIT", "UAT", "PRE_PROD", "PROD"]),
-  webUrl:         z.string().url().optional().or(z.literal("")),
-  apiUrl:         z.string().url().optional().or(z.literal("")),
-  adminUrl:       z.string().url().optional().or(z.literal("")),
-  healthCheckUrl: z.string().url().optional().or(z.literal("")),
-  domain:         z.string().optional(),
-  publicIp:       z.string().optional(),
-  localIp:        z.string().optional(),
-  serverName:     z.string().optional(),
-  serverType:     z.enum(["WEB_SERVER","APP_SERVER","API_SERVER","DB_SERVER","FILE_SERVER","REDIS","QUEUE","BATCH_JOB","SFTP"]).optional().or(z.literal("")),
-  port:           z.string().optional(),
-  databaseName:   z.string().optional(),
-  sftpPath:       z.string().optional(),
   status:         z.enum(["ACTIVE","INACTIVE","DEPRECATED"]).default("ACTIVE"),
   remark:         z.string().optional(),
 });
@@ -37,9 +26,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id: systemId } = await params;
   const environments = await prisma.environment.findMany({
     where: { systemId, deletedAt: null },
-    orderBy: { environmentName: "asc" },
+    orderBy: [{ environmentName: "asc" }, { createdAt: "asc" }],
   });
-  return NextResponse.json(environments);
+  const seen = new Set<string>();
+  const uniqueEnvironments = environments.filter((environment) => {
+    if (seen.has(environment.environmentName)) return false;
+    seen.add(environment.environmentName);
+    return true;
+  });
+  return NextResponse.json(uniqueEnvironments);
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -59,14 +54,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  // Reject empty string serverType — coerce to undefined
-  const { serverType, ...rest } = parsed.data;
+  const duplicate = await prisma.environment.findFirst({
+    where: {
+      systemId,
+      environmentName: parsed.data.environmentName,
+    },
+    select: { id: true },
+  });
+  if (duplicate) {
+    return NextResponse.json({ error: "Environment นี้มีอยู่แล้วในระบบนี้" }, { status: 409 });
+  }
+
   const data = {
-    ...rest,
+    ...parsed.data,
     systemId,
     createdBy: session.user.id,
     updatedBy: session.user.id,
-    ...(serverType ? { serverType } : {}),
   };
 
   const env = await prisma.environment.create({ data });
@@ -77,6 +80,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     targetId: env.id, systemId, environmentId: env.id,
     afterData: env, ipAddress: ip(req),
   });
+
+  revalidatePath(`/systems/${systemId}`);
 
   return NextResponse.json(env, { status: 201 });
 }

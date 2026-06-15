@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { KeyRound, Plus } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import CredentialTypeBadge from "./CredentialTypeBadge";
 import CredentialStatusBadge from "./CredentialStatusBadge";
 import CredentialActions from "./CredentialActions";
@@ -18,6 +18,7 @@ interface Credential {
   status: string;
   expireDate: string | null;
   environment: { id: string; environmentName: string };
+  component: { id: string; componentName: string; domain: string | null } | null;
 }
 
 interface Props {
@@ -64,7 +65,7 @@ export default function SystemCredentials({ systemId, canCreate, canEdit, canRev
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-gray-800 text-left">
-                <th className="pb-2 pr-4 text-gray-500 font-medium whitespace-nowrap">Env</th>
+                <th className="pb-2 pr-4 text-gray-500 font-medium whitespace-nowrap">Env / Component</th>
                 <th className="pb-2 pr-4 text-gray-500 font-medium whitespace-nowrap">ประเภท</th>
                 <th className="pb-2 pr-4 text-gray-500 font-medium">ชื่อ</th>
                 <th className="pb-2 pr-4 text-gray-500 font-medium">Username</th>
@@ -79,6 +80,11 @@ export default function SystemCredentials({ systemId, canCreate, canEdit, canRev
                   <tr key={cred.id} className="hover:bg-gray-800/30 transition-colors">
                     <td className="py-2.5 pr-4">
                       <EnvironmentBadge type={cred.environment.environmentName} />
+                      <div className="text-gray-500 mt-1 max-w-[180px] truncate">
+                        {cred.component
+                          ? `${cred.component.componentName}${cred.component.domain ? ` · ${cred.component.domain}` : ""}`
+                          : "Environment Level"}
+                      </div>
                     </td>
                     <td className="py-2.5 pr-4">
                       <CredentialTypeBadge type={cred.credentialType} />

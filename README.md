@@ -6,7 +6,7 @@
 ![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-ระบบกลางสำหรับรวบรวมและจัดการข้อมูลระบบ IT ขององค์กร — Link ระบบ, Environment, Server, IP, Domain และ Credential พร้อมการเข้ารหัส AES-256 และ Audit Log ทุกการกระทำ
+ระบบกลางสำหรับรวบรวมและจัดการข้อมูลระบบ IT ขององค์กร — System, Environment, Component/Endpoint, Server, IP, Domain และ Credential พร้อมการเข้ารหัส AES-256 และ Audit Log ทุกการกระทำ
 
 ---
 
@@ -27,7 +27,7 @@
 ### Audit Log — บันทึกทุก action พร้อม IP และ timestamp
 ![Audit Log](docs/screenshots/05-audit-log.png)
 
-### System Registry — จัดการระบบและ Environment
+### System Registry — จัดการระบบ, Environment และ Component/Endpoint
 ![Systems](docs/screenshots/06-systems.png)
 
 ---
@@ -49,7 +49,8 @@
 - 🔐 **AES-256 encryption** — password เข้ารหัสทุกตัวก่อนบันทึก DB ไม่มี plain text
 - 👥 **RBAC 8 roles / 22 permissions** — Viewer ไม่เห็น password, PROD ต้องการสิทธิ์พิเศษ
 - 📋 **Audit Log ทุก action** — Reveal, Copy, Login, Export บันทึกพร้อม IP
-- 🔍 **Global Search** — ค้นหา URL, IP, credential ข้ามระบบด้วย ⌘K
+- 🧩 **Component/Endpoint Registry** — 1 Environment มีหลาย URL / Domain / IP ได้โดยไม่ต้องสร้าง Environment ซ้ำ
+- 🔍 **Global Search** — ค้นหา URL, IP, Component, Credential ข้ามระบบด้วย ⌘K
 - ⏰ **Expiry Tracking** — แจ้งเตือน credential ที่ใกล้หมดอายุบน Dashboard
 
 ---
@@ -83,13 +84,22 @@ cd it-asset-credential-vault
 
 # 2. สร้าง .env จาก template
 cp .env.example .env
-# แก้ NEXTAUTH_SECRET และ ENCRYPTION_KEY ก่อนรัน
+# แก้ AUTH_SECRET และ ENCRYPTION_KEY ก่อนรัน
 
 # 3. รัน stack ทั้งหมด (PostgreSQL + Next.js + Nginx)
 docker compose up -d --build
 
-# 4. Seed ข้อมูลเริ่มต้น (roles, permissions, superadmin)
-docker compose exec app npx prisma db seed
+# 4. Load .env values for host-side Prisma commands
+set -a; source .env; set +a
+
+# 5. Apply database migrations จาก host ไปยัง PostgreSQL ใน Docker
+DATABASE_URL="postgresql://${POSTGRES_USER:-vault_user}:${POSTGRES_PASSWORD:-vault_pass}@localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-vault_db}?schema=public" \
+  npx prisma migrate deploy
+
+# 6. Seed ข้อมูลเริ่มต้น (roles, permissions, superadmin)
+DATABASE_URL="postgresql://${POSTGRES_USER:-vault_user}:${POSTGRES_PASSWORD:-vault_pass}@localhost:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-vault_db}?schema=public" \
+  npx prisma db seed
+
 ```
 
 เปิด [http://localhost](http://localhost) — login ด้วย `superadmin` / `Admin@1234`
@@ -106,10 +116,10 @@ npm install
 
 # 2. ตั้งค่า environment
 cp .env.example .env
-# แก้ DATABASE_URL, NEXTAUTH_SECRET, ENCRYPTION_KEY
+# แก้ DATABASE_URL, AUTH_SECRET, ENCRYPTION_KEY
 
-# 3. Sync database schema
-npx prisma db push
+# 3. Apply database migrations
+npx prisma migrate deploy
 
 # 4. Seed ข้อมูลเริ่มต้น
 npx prisma db seed
@@ -145,15 +155,20 @@ npm run dev
 
 ## Features
 
-### System & Environment Registry
+### System, Environment & Component Registry
 - จัดการระบบ (System) และ Environment ได้หลายรายการต่อ 1 ระบบ (DEV / SIT / UAT / Pre-Prod / PROD)
-- บันทึก URL, IP, Domain, Server, Port, Database, SFTP Path, Health Check URL
+- Environment ไม่ซ้ำภายใต้ระบบเดียวกันด้วย unique constraint `system_id + environment_name`
+- Environment เก็บเฉพาะ summary: Environment, Status, Remark
+- Component/Endpoint เก็บ URL, Domain, Public IP, Local IP, Port, Server Name, Server Type
+- 1 Environment มีหลาย Component ได้ เช่น Frontend Web, API Service, Gateway, Backoffice, Demo Web, Database, Redis, Queue, SFTP
 - Filter ตาม status + อัปเดตใน 7 / 30 วัน
 - Soft Delete — ข้อมูลไม่ถูกลบจริง
 
 ### Credential Vault
 - เก็บ Password / Secret เข้ารหัส AES-256 (CBC + random IV) ก่อนบันทึก Database
 - รองรับ 10 ประเภท: Test User, API Key, DB User, SSH, SFTP, Token, Service Account, OAuth, Certificate, Other
+- Credential เลือกตามลำดับ System -> Environment -> Component/Endpoint
+- Component/Endpoint เป็น optional ถ้าเป็น credential ระดับ Environment จะแสดงเป็น `Environment Level`
 - **Reveal Password** — แสดงรหัสผ่าน 30 วินาทีแล้วซ่อนอัตโนมัติ
 - **Copy Password / Username** พร้อม Audit Log ทุกครั้ง
 - Rate Limit: 10 reveal / 15 นาที ต่อ user
@@ -165,9 +180,10 @@ npm run dev
 - Permission matrix แสดงบน `/roles`
 
 ### Audit Log
-- 16 Action Types: Login, Logout, Create/Update/Disable System/Env/Credential, Reveal/Copy Password, Export, Change Permission, Profile Update
+- Action Types ครอบคลุม Login, Logout, Create/Update/Disable System/Environment/Component/Credential, Reveal/Copy Password, Export, Change Permission
 - เก็บ `beforeData` / `afterData` (passwords redacted) + IP Address + Timestamp
 - Filter ตาม user, action, system, ช่วงวันที่
+- Reveal/Copy Password บันทึก `systemId`, `environmentId`, `componentId` และ `credentialId`
 
 ### Dashboard
 - จำนวนระบบ, Environment, Credential, Credential ใกล้หมดอายุ
@@ -178,7 +194,39 @@ npm run dev
 
 ### Search & Export
 - Global Search (`/search`) ค้นหาข้ามทุก entity — เปิดด้วย `⌘K`
-- Export Systems, Environments, Credentials เป็น CSV (password ไม่ถูก export เด็ดขาด)
+- Export Systems, Environments + Components, Credentials เป็น CSV (password ไม่ถูก export เด็ดขาด)
+
+---
+
+## Data Model
+
+```text
+System
+└── Environment (unique per system + environment name)
+    └── Component / Endpoint (optional many)
+        └── Credential (optional component_id)
+```
+
+### System
+- `systemName`, `systemCode`, owner/status fields, links, remark
+
+### Environment
+- `systemId`
+- `environmentName`: `DEV`, `SIT`, `UAT`, `PRE_PROD`, `PROD`
+- `status`, `remark`
+- Unique: `systemId + environmentName`
+
+### Component / Endpoint
+- `environmentId`, `systemId`
+- `componentName`
+- `componentType`: `FRONTEND_WEB`, `API_SERVICE`, `GATEWAY`, `BACKOFFICE`, `DEMO_WEB`, `ADMIN_PORTAL`, `MOBILE_API`, `PARTNER_API`, `INTERNAL_SERVICE`, `BATCH_SERVICE`, `DATABASE`, `REDIS`, `QUEUE`, `SFTP`, `FILE_STORAGE`, `OTHER`
+- Optional endpoint fields: `url`, `domain`, `publicIp`, `localIp`, `port`, `serverName`, `serverType`, `remark`
+- Unique: `environmentId + domain`
+
+### Credential
+- Required: `systemId`, `environmentId`, `credentialType`, `credentialName`, `username`, encrypted password, owner, status
+- Optional: `componentId`, `role`, `purpose`, `expireDate`, `remark`
+- ถ้า `componentId = null` ระบบจะแสดงเป็น `Environment Level`
 
 ---
 
@@ -224,7 +272,7 @@ src/
 │   │   ├── roles/
 │   │   ├── search/
 │   │   └── profile/
-│   └── api/                   # 36 API routes
+│   └── api/                   # API routes
 ├── components/
 │   ├── layout/                # Sidebar, Topbar, SessionGuard
 │   ├── systems/
@@ -250,6 +298,8 @@ src/
 | GET/PUT/DELETE | `/api/systems/:id` | `system.view` / `system.edit` / `system.delete` |
 | GET/POST | `/api/systems/:id/environments` | `environment.view` / `environment.create` |
 | PUT/DELETE | `/api/environments/:id` | `environment.edit` / `environment.disable` |
+| GET/POST | `/api/environments/:id/components` | `environment.view` / `environment.edit` |
+| PUT/DELETE | `/api/components/:id` | `environment.edit` |
 | GET/POST | `/api/credentials` | `credential.view` / `credential.create` |
 | GET/PUT/DELETE | `/api/credentials/:id` | — |
 | POST | `/api/credentials/:id/reveal` | `credential.reveal` |
@@ -271,6 +321,7 @@ src/
 - รหัสผ่านทั้งหมดเข้ารหัส AES-256-CBC + random IV ก่อนเก็บใน Database — ไม่มี plain text
 - Password ไม่ถูก export ออกในทุกกรณี
 - ทุกครั้งที่ Reveal / Copy Password ถูกบันทึกใน Audit Log พร้อม IP Address
+- Create / Update / Disable Component ถูกบันทึกใน Audit Log
 - PROD Credential ต้องการ permission `credential.reveal.prod` แยกต่างหาก
 - Rate Limit 10 reveal / 15 นาที ต่อ user (server-side in-memory)
 - HTTP Security Headers: CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy

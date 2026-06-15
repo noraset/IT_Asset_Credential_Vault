@@ -60,6 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     targetId: id,
     systemId: credential.systemId,
     environmentId: credential.environmentId,
+    componentId: credential.componentId ?? undefined,
     credentialId: id,
     afterData: {
       credentialName: credential.credentialName,

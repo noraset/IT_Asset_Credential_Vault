@@ -22,6 +22,7 @@ export async function GET() {
       createdAt: true, updatedAt: true,
       system:      { select: { systemCode: true, systemName: true } },
       environment: { select: { environmentName: true } },
+      component: { select: { componentName: true, domain: true, url: true } },
     },
   });
 
@@ -34,7 +35,7 @@ export async function GET() {
   });
 
   const header = csvRow([
-    "SystemCode", "SystemName", "Environment",
+    "SystemCode", "SystemName", "Environment", "Component", "ComponentDomain", "ComponentURL",
     "CredentialType", "CredentialName", "Username",
     "Role", "Purpose", "Owner",
     "ExpireDate", "Status", "Remark",
@@ -46,6 +47,7 @@ export async function GET() {
     ...credentials.map((c) =>
       csvRow([
         c.system.systemCode, c.system.systemName, c.environment.environmentName,
+        c.component?.componentName ?? "Environment Level", c.component?.domain, c.component?.url,
         c.credentialType, c.credentialName, c.username,
         c.role, c.purpose, c.owner,
         c.expireDate ? c.expireDate.toISOString().slice(0, 10) : "",
