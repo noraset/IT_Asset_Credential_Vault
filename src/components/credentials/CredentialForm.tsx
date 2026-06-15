@@ -161,8 +161,8 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
               ))}
             </select>
           </div>
-          <Field label="ชื่อ Credential" name="credentialName" required placeholder="เช่น Admin User SIT" />
-          <Field label="Username" name="username" required placeholder="username หรือ email" />
+          {Field({ label: "ชื่อ Credential", name: "credentialName", required: true, placeholder: "เช่น Admin User SIT" })}
+          {Field({ label: "Username", name: "username", required: true, placeholder: "username หรือ email" })}
           <div>
             <label className="block text-xs font-medium text-gray-400 mb-1">
               Password / Secret{mode === "create" && <span className="text-red-400 ml-0.5">*</span>}
@@ -192,9 +192,9 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">เจ้าของและวัตถุประสงค์</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field label="Owner" name="owner" required placeholder="ชื่อเจ้าของ / ผู้รับผิดชอบ" />
-          <Field label="Role (ใน System นั้น)" name="role" placeholder="เช่น admin, viewer" />
-          <Field label="วัตถุประสงค์" name="purpose" placeholder="เช่น ใช้ทดสอบ Login" />
+          {Field({ label: "Owner", name: "owner", required: true, placeholder: "ชื่อเจ้าของ / ผู้รับผิดชอบ" })}
+          {Field({ label: "Role (ใน System นั้น)", name: "role", placeholder: "เช่น admin, viewer" })}
+          {Field({ label: "วัตถุประสงค์", name: "purpose", placeholder: "เช่น ใช้ทดสอบ Login" })}
         </div>
       </div>
 
@@ -210,7 +210,7 @@ export default function CredentialForm({ systems, credentialId, initialData, mod
               {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
-          <Field label="วันหมดอายุ" name="expireDate" type="date" />
+          {Field({ label: "วันหมดอายุ", name: "expireDate", type: "date" })}
         </div>
       </div>
 

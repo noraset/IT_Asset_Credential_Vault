@@ -122,13 +122,13 @@ export default function SystemForm({ initialData, systemId, mode }: Props) {
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">ข้อมูลหลัก</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="ชื่อระบบ" name="systemName" required placeholder="ชื่อระบบภาษาไทยหรืออังกฤษ" />
-          <Field
-            label="System Code" name="systemCode" required
-            placeholder="MY_SYSTEM_01"
-            disabled={mode === "edit"}
-            hint={mode === "create" ? "ตัวพิมพ์ใหญ่ ตัวเลข _ - (ไม่สามารถเปลี่ยนได้ภายหลัง)" : undefined}
-          />
+          {Field({ label: "ชื่อระบบ", name: "systemName", required: true, placeholder: "ชื่อระบบภาษาไทยหรืออังกฤษ" })}
+          {Field({
+            label: "System Code", name: "systemCode", required: true,
+            placeholder: "MY_SYSTEM_01",
+            disabled: mode === "edit",
+            hint: mode === "create" ? "ตัวพิมพ์ใหญ่ ตัวเลข _ - (ไม่สามารถเปลี่ยนได้ภายหลัง)" : undefined,
+          })}
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-400 mb-1">คำอธิบาย</label>
@@ -155,9 +155,9 @@ export default function SystemForm({ initialData, systemId, mode }: Props) {
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">เจ้าของระบบ</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field label="Business Owner" name="businessOwner" placeholder="ชื่อ หรือแผนก" />
-          <Field label="Tech Owner" name="techOwner" placeholder="ชื่อ Developer หลัก" />
-          <Field label="Support Team" name="supportTeam" placeholder="ทีม Support" />
+          {Field({ label: "Business Owner", name: "businessOwner", placeholder: "ชื่อ หรือแผนก" })}
+          {Field({ label: "Tech Owner", name: "techOwner", placeholder: "ชื่อ Developer หลัก" })}
+          {Field({ label: "Support Team", name: "supportTeam", placeholder: "ทีม Support" })}
         </div>
       </div>
 
@@ -165,9 +165,9 @@ export default function SystemForm({ initialData, systemId, mode }: Props) {
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">Links</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <LinkField label="Repository Link" name="repositoryLink" />
-          <LinkField label="ClickUp Link" name="clickupLink" />
-          <LinkField label="Document Link" name="documentLink" />
+          {LinkField({ label: "Repository Link", name: "repositoryLink" })}
+          {LinkField({ label: "ClickUp Link", name: "clickupLink" })}
+          {LinkField({ label: "Document Link", name: "documentLink" })}
         </div>
       </div>
 
