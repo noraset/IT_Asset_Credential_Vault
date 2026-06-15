@@ -10,6 +10,28 @@
 
 ---
 
+## ตัวอย่างการใช้งาน (Screenshots)
+
+### หน้า Login
+![Login](docs/screenshots/01-login.png)
+
+### Dashboard — ภาพรวมระบบทั้งหมด
+![Dashboard](docs/screenshots/02-dashboard.png)
+
+### Credential Vault — รายการ credential เข้ารหัส AES-256
+![Credential Vault](docs/screenshots/03-credentials.png)
+
+### Reveal Password — แสดงรหัสผ่าน 30 วินาที พร้อม Audit Log อัตโนมัติ
+![Reveal Password](docs/screenshots/04-reveal-password.png)
+
+### Audit Log — บันทึกทุก action พร้อม IP และ timestamp
+![Audit Log](docs/screenshots/05-audit-log.png)
+
+### System Registry — จัดการระบบและ Environment
+![Systems](docs/screenshots/06-systems.png)
+
+---
+
 ## ปัญหาที่แก้ได้ (Problem Statement)
 
 ทีม IT ส่วนใหญ่เก็บ Credential ไว้ใน **Google Sheet, Notepad หรือความจำ** ซึ่งมีความเสี่ยงสูง:
@@ -255,6 +277,101 @@ src/
 - `server-only` guard บน lib ทุกตัวที่มีข้อมูล sensitive
 - Session expiry warning 5 นาทีล่วงหน้า + auto-redirect
 - Zod input validation ทุก API endpoint
+
+---
+
+## Lesson Learned
+
+สิ่งที่ได้เรียนรู้จากการพัฒนาโปรเจกต์นี้ด้วย Claude Code
+
+---
+
+### 1. Next.js 16 Breaking Changes
+
+**`searchParams` เป็น `Promise`**
+ใน Next.js 16 App Router, `searchParams` ใน Server Component ต้องใช้ `await`:
+```ts
+// ❌ Next.js 14 (เดิม)
+export default function Page({ searchParams }: { searchParams: { q?: string } }) {
+  const { q } = searchParams;
+}
+
+// ✅ Next.js 16
+export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
+}
+```
+
+**`middleware.ts` เปลี่ยนเป็น `proxy.ts`**
+Next.js 16 เปลี่ยนชื่อ convention ไฟล์ middleware ถ้าใช้ชื่อเดิมจะไม่ทำงาน
+
+---
+
+### 2. Prisma 7 — Adapter Pattern บังคับ
+
+Prisma 7 ไม่รองรับ direct connection string อีกต่อไป ต้องใช้ adapter pattern:
+```ts
+// ❌ Prisma 5/6
+const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+
+// ✅ Prisma 7
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
+
+const pool    = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
+const prisma  = new PrismaClient({ adapter });
+```
+ต้องใช้ทั้งใน `lib/prisma.ts` **และ** `prisma/seed.ts` — ถ้าลืม seed จะ error
+
+---
+
+### 3. AES-256 Encryption Format Mismatch
+
+`crypto-js` มี 2 วิธีระบุ key ที่ให้ output **แตกต่างกันโดยสิ้นเชิง**:
+
+| วิธี | Key Type | Output Format |
+|---|---|---|
+| `CryptoJS.AES.encrypt(text, "string")` | Passphrase → EVP_BytesToKey | OpenSSL format (Salted__...) |
+| `CryptoJS.AES.encrypt(text, WordArray, {iv})` | Raw 256-bit key | Base64 ciphertext เท่านั้น |
+
+seed script และ app ใช้คนละวิธี → decrypt ได้ `""` เสมอ แก้โดยกำหนด format `hex(iv):base64(cipher)` ใน `lib/encryption.ts` ให้ตรงกัน
+
+---
+
+### 4. Next.js Dynamic Route Slug ต้องเหมือนกัน
+
+App Router บังคับให้ dynamic segment ในระดับเดียวกันต้องใช้ชื่อเดียวกัน:
+```
+❌ app/api/systems/[id]/route.ts
+   app/api/systems/[systemId]/environments/route.ts  ← slug ต่างกัน → error
+
+✅ app/api/systems/[id]/route.ts
+   app/api/systems/[id]/environments/route.ts         ← slug เหมือนกัน
+```
+
+---
+
+### 5. Rate Limit In-Memory vs Redis — Trade-off
+
+ระบบนี้ใช้ `Map<string, {timestamps: number[]}>` ใน Node.js process:
+
+| | In-Memory (ปัจจุบัน) | Redis |
+|---|---|---|
+| Setup | ไม่ต้องติดตั้งอะไรเพิ่ม | ต้องมี Redis server |
+| Multi-instance | ❌ แต่ละ pod มี state ของตัวเอง | ✅ shared state |
+| Restart | ❌ ล้างทุก limit | ✅ persistent |
+| Performance | ✅ เร็วมาก (in-process) | ✅ เร็ว (network) |
+
+สำหรับ single-instance deployment (Docker Compose) ปัจจุบัน in-memory เพียงพอ ถ้า scale เป็น multi-pod ควรเปลี่ยนเป็น Redis
+
+---
+
+### 6. Claude Code Workflow ที่ได้ผล
+
+- **Phase-based prompt** — แบ่ง task ย่อย รอ confirm ก่อนข้ามแต่ละ phase ป้องกัน over-generation
+- **Error + context** — paste error message จริงพร้อมชื่อไฟล์ที่เกี่ยวข้อง ลด back-and-forth
+- **Custom Skill** — เขียน `/security-scan` ไว้ใน `.claude/commands/` ทำให้รัน security analysis ซ้ำได้โดยไม่ต้อง remember prompt
 
 ---
 
