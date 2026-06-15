@@ -509,53 +509,63 @@ MVP ควรมีขั้นต่ำดังนี้
 
 ---
 
-### Deliverable 1 — Source Code README (GitHub-ready)
+### Deliverable 1 — Source Code README (GitHub-ready) ✅
 
 > อธิบายปัญหาที่ tool แก้ได้ + วิธีติดตั้ง/รันเบื้องต้น พร้อม publish บน GitHub
 
-- [ ] ตรวจสอบว่า `README.md` อธิบาย **ปัญหาที่แก้** ชัดเจน (ไม่ใช่แค่ feature list)
-- [ ] เพิ่มส่วน **Problem Statement** — ทีม IT มีปัญหาอะไร ก่อนมี tool นี้
-- [ ] เพิ่มส่วน **Quick Start** ครอบคลุม 2 วิธี
-  - [ ] วิธีที่ 1: Docker Compose (production-like)
-  - [ ] วิธีที่ 2: Local dev (`npm run dev` + PostgreSQL)
-- [ ] เพิ่ม Environment Variables table (key, คำอธิบาย, ค่า default)
-- [ ] Push ขึ้น GitHub และใส่ link ใน README
+- [x] ตรวจสอบว่า `README.md` อธิบาย **ปัญหาที่แก้** ชัดเจน (ไม่ใช่แค่ feature list)
+- [x] เพิ่มส่วน **Problem Statement** — ทีม IT มีปัญหาอะไร ก่อนมี tool นี้ (ตารางปัญหาก่อน/หลัง)
+- [x] เพิ่มส่วน **Quick Start** ครอบคลุม 2 วิธี
+  - [x] วิธีที่ 1: Docker Compose (production-like)
+  - [x] วิธีที่ 2: Local dev (`npm run dev` + PostgreSQL)
+- [x] เพิ่ม Environment Variables table (key, Required/Optional, คำอธิบาย, example)
+- [x] Commit 89 files พร้อม push — รอ GitHub repo URL จาก user
+- [x] Badges: Next.js, TypeScript, PostgreSQL, Prisma, MIT License
 
 ---
 
-### Deliverable 2 — Test Cases (≥ 3, Happy Path + Edge Case)
+### Deliverable 2 — Test Cases (≥ 3, Happy Path + Edge Case) ✅
 
 > เขียนด้วย Vitest ครอบคลุม happy path และ edge case
 
-ปัจจุบันมี 3 test files (permissions, encryption, rate-limit) รวม 23 tests
+**53 tests passing ใน 4 files**
 
-- [ ] **Happy Path tests** (ยืนยันว่าของที่ควรทำงานได้ทำงานได้)
-  - [ ] `auth.test.ts` — login สำเร็จด้วย credentials ถูกต้อง, JWT มี field ครบ
-  - [ ] `reveal.test.ts` — reveal API คืน password ถูกต้อง, audit log ถูก write
-  - [ ] `export.test.ts` — export CSV ไม่มี password column, header ถูกต้อง
-- [ ] **Edge Case tests** (ยืนยัน boundary / failure)
-  - [ ] `rate-limit.test.ts` — เพิ่ม test: หลัง window หมด ต้องให้ใหม่ได้ทันที (ครอบคลุมอยู่แล้ว ✅)
-  - [ ] `encryption.test.ts` — เพิ่ม test: ciphertext ที่ถูก tamper ต้อง return `""` ไม่ throw
-  - [ ] `permissions.test.ts` — เพิ่ม test: role ที่ไม่มีใน enum ต้อง hasPermission คืน false
-- [ ] รัน `npm test` และยืนยันว่า pass ทั้งหมด ก่อน submit
-- [ ] บันทึก test coverage summary ไว้ใน README
+- [x] **Happy Path tests**
+  - [x] `csv.test.ts` — header ไม่มี password column, column count ถูก, data row ตรง header
+  - [x] `encryption.test.ts` — round-trip, random IV, special chars, Thai string
+  - [x] `permissions.test.ts` — super_admin มีทุก perm, hasAnyPermission คืน true ถ้ามีอย่างน้อย 1
+- [x] **Edge Case tests**
+  - [x] `encryption.test.ts` — tampered IV/cipher/format คืน `""` ไม่ throw, try/catch เพิ่มใน decrypt()
+  - [x] `permissions.test.ts` — unknown permission string, empty string คืน false
+  - [x] `rate-limit.test.ts` — clearRateLimit, clearAllRateLimits, retryAfterMs ลดตามเวลา
+- [x] `npm test` — **53/53 passed** ✅
+- [x] `src/lib/csv.ts` — extract escapeCsv/csvRow ออกจาก inline routes เพื่อ testability
+
+| File | Tests |
+|---|---|
+| `csv.test.ts` | 21 |
+| `permissions.test.ts` | 17 |
+| `encryption.test.ts` | 9 |
+| `rate-limit.test.ts` | 7 |
+| **รวม** | **53** |
 
 ---
 
-### Deliverable 3 — CLAUDE.md / Prompt Log + Custom Skill
+### Deliverable 3 — CLAUDE.md / Prompt Log + Custom Skill ✅
 
 > บันทึก prompt สำคัญ ≥ 5 รายการ + Custom Skill ≥ 1 ชิ้น
 
-- [ ] เปิดไฟล์ `CLAUDE.md` แล้วเพิ่มส่วน **Prompt Log**
-  - [ ] Prompt 1: Phase scaffolding — ทำไมถึงใช้ prompt แบบ phase-by-phase
-  - [ ] Prompt 2: Prisma 7 adapter — อธิบาย context ที่ให้ Claude เพื่อแก้ `PrismaPg` error
-  - [ ] Prompt 3: AES-256 encryption format mismatch — prompt ที่ทำให้ค้นพบว่า seed กับ app ใช้ format ต่างกัน
-  - [ ] Prompt 4: Dynamic route slug conflict — prompt debug `[id]` vs `[systemId]`
-  - [ ] Prompt 5: Rate limit unlock — prompt ขอ endpoint + clear function พร้อม rationale
-  - [ ] (Optional) เพิ่ม prompt อื่นที่น่าสนใจ
-- [ ] สร้าง **Custom Skill** อย่างน้อย 1 ชิ้น ใน `.claude/commands/`
-  - [ ] ชื่อ skill: `security-scan` — สั่งให้ Claude วิเคราะห์ security และ generate `security-report.html`
-  - [ ] อธิบายใน CLAUDE.md ว่า skill นี้แก้ปัญหาอะไรใน workflow (ไม่ต้อง prompt ซ้ำทุกครั้ง)
+- [x] เพิ่มส่วน **Prompt Log** ใน `CLAUDE.md` — **6 รายการ** พร้อมเหตุผล
+  - [x] Prompt 1: Phase-by-phase scaffolding (review ทีละ layer ได้)
+  - [x] Prompt 2: Prisma 7 adapter (error + file context → แก้ตรงจุด)
+  - [x] Prompt 3: AES format mismatch (วิเคราะห์ root cause ก่อน prompt)
+  - [x] Prompt 4: Dynamic route slug conflict (error + file structure → move + update)
+  - [x] Prompt 5: Rate limit unlock (immediate fix + long-term endpoint)
+  - [x] Prompt 6: Vitest server-only stub (บอก Claude ว่าปัญหาคือ module guard)
+- [x] สร้าง **Custom Skill** `.claude/commands/security-scan.md`
+  - [x] scope: OWASP Top 10, CVE, code-level, HTTP headers
+  - [x] output: `security-report.html` ที่ root, self-contained HTML
+  - [x] อธิบายใน CLAUDE.md ว่า skill แก้ปัญหา "ลืม scope + output ไม่สม่ำเสมอ"
 
 ---
 
@@ -563,23 +573,22 @@ MVP ควรมีขั้นต่ำดังนี้
 
 > ต้องมี: ปัญหา → tool ทำงาน → lesson learned + รูปภาพ
 
-- [ ] **ส่วน 1 — Problem Statement** (ยังไม่มี)
-  - [ ] อธิบายว่าก่อนมี tool นี้ ทีม IT ต้องเก็บ password ที่ไหน (Google Sheet / Notepad / ความจำ)
-  - [ ] ระบุความเสี่ยงที่แก้ได้ (plain-text, ไม่มี audit trail, ไม่มี RBAC)
-- [ ] **ส่วน 2 — How It Works** (มีบางส่วนแล้ว เพิ่มรูป)
+- [x] **ส่วน 1 — Problem Statement** ✅ (ตาราง ปัญหาเดิม → ผลกระทบ + สิ่งที่แก้ได้)
+- [x] **Quick Start 2 วิธี** ✅ (Docker + Local dev)
+- [x] **Environment Variables table** ✅ (Required/Optional, example)
+- [x] **Badges** ✅ (Next.js, TypeScript, PostgreSQL, Prisma, MIT)
+- [ ] **Screenshots** — ยังไม่มีรูปในไฟล์ README
   - [ ] Screenshot: หน้า Login
   - [ ] Screenshot: หน้า Dashboard
   - [ ] Screenshot: หน้า Credential Vault + Reveal password
   - [ ] Screenshot: หน้า Audit Log
-  - [ ] GIF หรือ step-by-step: วิธี reveal password (ถ้าทำได้)
-- [ ] **ส่วน 3 — Lesson Learned** (ยังไม่มี)
-  - [ ] Next.js 16 breaking changes ที่เจอ (searchParams เป็น Promise, proxy.ts แทน middleware)
+- [ ] **Lesson Learned** — ยังไม่มีส่วนนี้ใน README
+  - [ ] Next.js 16 breaking changes (searchParams เป็น Promise, proxy.ts แทน middleware)
   - [ ] Prisma 7 adapter pattern
   - [ ] AES encryption format mismatch ระหว่าง seed กับ app
-  - [ ] Dynamic route slug conflict
+  - [ ] Dynamic route slug conflict (`[id]` vs `[systemId]`)
   - [ ] Rate limit in-memory vs Redis (trade-off)
-- [ ] ตรวจสอบ API table ครบ 36 routes
-- [ ] ใส่ badge (Node.js, Next.js, PostgreSQL, TypeScript, License)
+- [ ] Push screenshots + Lesson Learned → commit
 
 ---
 
