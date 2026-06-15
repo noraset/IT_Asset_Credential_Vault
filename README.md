@@ -1,36 +1,263 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IT Asset & Credential Vault
 
-## Getting Started
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-First, run the development server:
+ระบบกลางสำหรับรวบรวมและจัดการข้อมูลระบบ IT ขององค์กร — Link ระบบ, Environment, Server, IP, Domain และ Credential พร้อมการเข้ารหัส AES-256 และ Audit Log ทุกการกระทำ
+
+---
+
+## ปัญหาที่แก้ได้ (Problem Statement)
+
+ทีม IT ส่วนใหญ่เก็บ Credential ไว้ใน **Google Sheet, Notepad หรือความจำ** ซึ่งมีความเสี่ยงสูง:
+
+| ปัญหาเดิม | ผลกระทบ |
+|---|---|
+| Password เก็บแบบ plain text | ถ้า file หลุด ข้อมูลทั้งหมดรั่วทันที |
+| ไม่มี Access Control | ทุกคนเห็น PROD password เหมือนกัน |
+| ไม่มี Audit Trail | ไม่รู้ว่าใครดู / copy password ไปเมื่อไหร่ |
+| ข้อมูลกระจาย หลายที่ | หา URL, IP, DB connection string ไม่เจอตอนเร่งด่วน |
+| ไม่มี Expiry Tracking | credential หมดอายุแล้วยังใช้อยู่ ไม่รู้ตัว |
+
+**IT Asset & Credential Vault** แก้ปัญหาเหล่านี้ด้วยระบบเดียว:
+
+- 🔐 **AES-256 encryption** — password เข้ารหัสทุกตัวก่อนบันทึก DB ไม่มี plain text
+- 👥 **RBAC 8 roles / 22 permissions** — Viewer ไม่เห็น password, PROD ต้องการสิทธิ์พิเศษ
+- 📋 **Audit Log ทุก action** — Reveal, Copy, Login, Export บันทึกพร้อม IP
+- 🔍 **Global Search** — ค้นหา URL, IP, credential ข้ามระบบด้วย ⌘K
+- ⏰ **Expiry Tracking** — แจ้งเตือน credential ที่ใกล้หมดอายุบน Dashboard
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend / Backend | Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 |
+| Database | PostgreSQL 16 |
+| ORM | Prisma 7 + `@prisma/adapter-pg` |
+| Authentication | NextAuth v5 (Credentials provider, JWT sessions) |
+| Encryption | AES-256 via `crypto-js` (CBC mode, random IV) |
+| Password Hashing | bcryptjs (cost factor 12) |
+| Validation | Zod |
+| Testing | Vitest |
+| Deploy | Docker + Nginx (standalone output) |
+
+---
+
+## Quick Start
+
+### วิธีที่ 1 — Docker Compose (แนะนำ)
+
+ใช้สำหรับ production-like environment หรือทดสอบแบบครบระบบ
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# 1. Clone repo
+git clone https://github.com/<your-username>/it-asset-credential-vault.git
+cd it-asset-credential-vault
+
+# 2. สร้าง .env จาก template
+cp .env.example .env
+# แก้ NEXTAUTH_SECRET และ ENCRYPTION_KEY ก่อนรัน
+
+# 3. รัน stack ทั้งหมด (PostgreSQL + Next.js + Nginx)
+docker compose up -d --build
+
+# 4. Seed ข้อมูลเริ่มต้น (roles, permissions, superadmin)
+docker compose exec app npx prisma db seed
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+เปิด [http://localhost](http://localhost) — login ด้วย `superadmin` / `Admin@1234`
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### วิธีที่ 2 — Local Development
 
-## Learn More
+ใช้สำหรับพัฒนา ต้องมี PostgreSQL รันอยู่แล้ว
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# 1. ติดตั้ง dependencies
+npm install
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# 2. ตั้งค่า environment
+cp .env.example .env
+# แก้ DATABASE_URL, NEXTAUTH_SECRET, ENCRYPTION_KEY
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# 3. Sync database schema
+npx prisma db push
 
-## Deploy on Vercel
+# 4. Seed ข้อมูลเริ่มต้น
+npx prisma db seed
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# (optional) Seed ข้อมูล mock สำหรับทดสอบ
+npx ts-node --project tsconfig.seed.json prisma/seed-mock.ts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 5. รัน dev server
+npm run dev
+```
+
+เปิด [http://localhost:3000](http://localhost:3000) — login ด้วย `superadmin` / `Admin@1234`
+
+---
+
+## Environment Variables
+
+| Variable | Required | Description | Example |
+|---|---|---|---|
+| `DATABASE_URL` | ✅ | PostgreSQL connection string | `postgresql://user:pass@localhost:5432/vault_db` |
+| `AUTH_SECRET` | ✅ | Secret สำหรับ NextAuth JWT (≥32 chars) | `openssl rand -base64 32` |
+| `AUTH_URL` | ✅ | URL ของแอป | `http://localhost:3000` |
+| `ENCRYPTION_KEY` | ✅ | Key สำหรับ AES-256 (≥32 chars) | `openssl rand -hex 32` |
+| `SESSION_TIMEOUT_SECONDS` | ❌ | ระยะเวลา session หมดอายุ | `3600` (default) |
+| `TZ` | ❌ | Timezone | `Asia/Bangkok` |
+| `POSTGRES_DB` | Docker only | ชื่อ database | `vault_db` |
+| `POSTGRES_USER` | Docker only | Database user | `vault_user` |
+| `POSTGRES_PASSWORD` | Docker only | Database password | `vault_pass` |
+
+> ⚠️ อย่า commit ไฟล์ `.env` ขึ้น Git — ดู `.gitignore`
+
+---
+
+## Features
+
+### System & Environment Registry
+- จัดการระบบ (System) และ Environment ได้หลายรายการต่อ 1 ระบบ (DEV / SIT / UAT / Pre-Prod / PROD)
+- บันทึก URL, IP, Domain, Server, Port, Database, SFTP Path, Health Check URL
+- Filter ตาม status + อัปเดตใน 7 / 30 วัน
+- Soft Delete — ข้อมูลไม่ถูกลบจริง
+
+### Credential Vault
+- เก็บ Password / Secret เข้ารหัส AES-256 (CBC + random IV) ก่อนบันทึก Database
+- รองรับ 10 ประเภท: Test User, API Key, DB User, SSH, SFTP, Token, Service Account, OAuth, Certificate, Other
+- **Reveal Password** — แสดงรหัสผ่าน 30 วินาทีแล้วซ่อนอัตโนมัติ
+- **Copy Password / Username** พร้อม Audit Log ทุกครั้ง
+- Rate Limit: 10 reveal / 15 นาที ต่อ user
+- PROD Credential ต้องการ permission `credential.reveal.prod` แยกต่างหาก
+
+### Role-Based Access Control
+- 8 Roles: Super Admin, Admin, Tech Lead, Developer, QA, Infra, Viewer, Auditor
+- 22 Permissions ครอบคลุม system, environment, credential, audit, user, role, export
+- Permission matrix แสดงบน `/roles`
+
+### Audit Log
+- 16 Action Types: Login, Logout, Create/Update/Disable System/Env/Credential, Reveal/Copy Password, Export, Change Permission, Profile Update
+- เก็บ `beforeData` / `afterData` (passwords redacted) + IP Address + Timestamp
+- Filter ตาม user, action, system, ช่วงวันที่
+
+### Dashboard
+- จำนวนระบบ, Environment, Credential, Credential ใกล้หมดอายุ
+- System Status Breakdown (bar)
+- Top Tech Owners
+- My Responsible Systems
+- Recent Reveal log (Auditor-gated)
+
+### Search & Export
+- Global Search (`/search`) ค้นหาข้ามทุก entity — เปิดด้วย `⌘K`
+- Export Systems, Environments, Credentials เป็น CSV (password ไม่ถูก export เด็ดขาด)
+
+---
+
+## Scripts
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Development server (hot reload) |
+| `npm run build` | Production build |
+| `npm run start` | Start production server |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:coverage` | Tests + coverage report |
+
+---
+
+## Unit Tests
+
+```bash
+npm test
+```
+
+| Test File | Coverage |
+|---|---|
+| `permissions.test.ts` | `hasPermission`, `hasAnyPermission`, PROD restriction |
+| `encryption.test.ts` | AES-256 round-trip, random IV, special chars, tamper detection |
+| `rate-limit.test.ts` | window limit, block, reset, key isolation |
+
+---
+
+## Project Structure
+
+```
+src/
+├── app/
+│   ├── (auth)/login/          # Login page
+│   ├── (dashboard)/           # Protected pages
+│   │   ├── dashboard/
+│   │   ├── systems/
+│   │   ├── credentials/
+│   │   ├── infra/
+│   │   ├── audit-logs/
+│   │   ├── users/
+│   │   ├── roles/
+│   │   ├── search/
+│   │   └── profile/
+│   └── api/                   # 36 API routes
+├── components/
+│   ├── layout/                # Sidebar, Topbar, SessionGuard
+│   ├── systems/
+│   ├── environments/
+│   └── credentials/
+├── config/
+│   └── nav.ts                 # Navigation menu config
+└── lib/
+    ├── prisma.ts              # Prisma singleton (server-only)
+    ├── permissions.ts         # RBAC constants + helpers
+    ├── encryption.ts          # AES-256 CBC encrypt/decrypt (server-only)
+    ├── audit.ts               # writeAuditLog() (server-only)
+    └── rate-limit.ts          # In-memory sliding window rate limiter
+```
+
+---
+
+## API Endpoints
+
+| Method | Path | Permission |
+|---|---|---|
+| GET/POST | `/api/systems` | `system.view` / `system.create` |
+| GET/PUT/DELETE | `/api/systems/:id` | `system.view` / `system.edit` / `system.delete` |
+| GET/POST | `/api/systems/:id/environments` | `environment.view` / `environment.create` |
+| PUT/DELETE | `/api/environments/:id` | `environment.edit` / `environment.disable` |
+| GET/POST | `/api/credentials` | `credential.view` / `credential.create` |
+| GET/PUT/DELETE | `/api/credentials/:id` | — |
+| POST | `/api/credentials/:id/reveal` | `credential.reveal` |
+| POST | `/api/credentials/:id/copy-log` | `credential.copy` |
+| GET | `/api/audit-logs` | `audit.view` |
+| GET/POST | `/api/users` | `user.manage` |
+| PUT/DELETE | `/api/users/:id` | `user.manage` |
+| GET | `/api/roles` | authenticated |
+| GET/PUT | `/api/profile` | authenticated (self) |
+| GET | `/api/export/systems` | `export.system` |
+| GET | `/api/export/environments` | `export.system` |
+| GET | `/api/export/credentials` | `export.credential` |
+| DELETE | `/api/admin/rate-limit` | `user.manage` |
+
+---
+
+## Security Notes
+
+- รหัสผ่านทั้งหมดเข้ารหัส AES-256-CBC + random IV ก่อนเก็บใน Database — ไม่มี plain text
+- Password ไม่ถูก export ออกในทุกกรณี
+- ทุกครั้งที่ Reveal / Copy Password ถูกบันทึกใน Audit Log พร้อม IP Address
+- PROD Credential ต้องการ permission `credential.reveal.prod` แยกต่างหาก
+- Rate Limit 10 reveal / 15 นาที ต่อ user (server-side in-memory)
+- HTTP Security Headers: CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy
+- `server-only` guard บน lib ทุกตัวที่มีข้อมูล sensitive
+- Session expiry warning 5 นาทีล่วงหน้า + auto-redirect
+- Zod input validation ทุก API endpoint
+
+---
+
+## License
+
+MIT

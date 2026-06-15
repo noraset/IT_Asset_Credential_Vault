@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum SystemStatus {
+  ACTIVE
+  INACTIVE
+  DEPRECATED
+}
+
+enum EnvironmentType {
+  DEV
+  SIT
+  UAT
+  PRE_PROD
+  PROD
+}
+
+enum ServerType {
+  WEB_SERVER
+  APP_SERVER
+  API_SERVER
+  DB_SERVER
+  FILE_SERVER
+  REDIS
+  QUEUE
+  BATCH_JOB
+  SFTP
+}
+
+enum CredentialType {
+  TEST_USER
+  ADMIN_TEST_USER
+  API_KEY
+  CLIENT_SECRET
+  DATABASE_USER
+  SFTP_USER
+  SERVER_SSH_USER
+  PARTNER_USER
+  TOKEN
+  OTHER
+}
+
+enum CredentialStatus {
+  ACTIVE
+  EXPIRED
+  DISABLED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  VIEW_SYSTEM_DETAIL
+  CREATE_SYSTEM
+  UPDATE_SYSTEM
+  DISABLE_SYSTEM
+  CREATE_ENVIRONMENT
+  UPDATE_ENVIRONMENT
+  DISABLE_ENVIRONMENT
+  CREATE_CREDENTIAL
+  UPDATE_CREDENTIAL
+  DISABLE_CREDENTIAL
+  REVEAL_PASSWORD
+  COPY_PASSWORD
+  EXPORT_DATA
+  CHANGE_PERMISSION
+}
+
+enum AuditTargetType {
+  SYSTEM
+  ENVIRONMENT
+  CREDENTIAL
+  USER
+  ROLE
+}
+
+// ─── Tables ──────────────────────────────────────────────────────────────────
+
+model Role {
+  id          String   @id @default(cuid())
+  roleName    String   @unique @map("role_name")
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id             String   @id @default(cuid())
+  permissionKey  String   @unique @map("permission_key")
+  permissionName String   @map("permission_name")
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String   @id @default(cuid())
+  roleId       String   @map("role_id")
+  permissionId String   @map("permission_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  username     String     @unique
+  passwordHash String     @map("password_hash")
+  roleId       String     @map("role_id")
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  role      Role       @relation(fields: [roleId], references: [id])
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+model System {
+  id             String       @id @default(cuid())
+  systemName     String       @map("system_name")
+  systemCode     String       @unique @map("system_code")
+  description    String?
+  businessOwner  String?      @map("business_owner")
+  techOwner      String?      @map("tech_owner")
+  supportTeam    String?      @map("support_team")
+  repositoryLink String?      @map("repository_link")
+  clickupLink    String?      @map("clickup_link")
+  documentLink   String?      @map("document_link")
+  status         SystemStatus @default(ACTIVE)
+  remark         String?
+  createdBy      String       @map("created_by")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedBy      String?      @map("updated_by")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  deletedAt      DateTime?    @map("deleted_at")
+
+  environments Environment[]
+  credentials  Credential[]
+  auditLogs    AuditLog[]
+
+  @@map("systems")
+}
+
+model Environment {
+  id              String          @id @default(cuid())
+  systemId        String          @map("system_id")
+  environmentName EnvironmentType @map("environment_name")
+  webUrl          String?         @map("web_url")
+  apiUrl          String?         @map("api_url")
+  adminUrl        String?         @map("admin_url")
+  domain          String?
+  publicIp        String?         @map("public_ip")
+  localIp         String?         @map("local_ip")
+  serverName      String?         @map("server_name")
+  serverType      ServerType?     @map("server_type")
+  port            String?
+  databaseName    String?         @map("database_name")
+  sftpPath        String?         @map("sftp_path")
+  healthCheckUrl  String?         @map("health_check_url")
+  status          SystemStatus    @default(ACTIVE)
+  remark          String?
+  createdBy       String          @map("created_by")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedBy       String?         @map("updated_by")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+  deletedAt       DateTime?       @map("deleted_at")
+
+  system      System       @relation(fields: [systemId], references: [id])
+  credentials Credential[]
+  auditLogs   AuditLog[]
+
+  @@map("environments")
+}
+
+model Credential {
+  id                String           @id @default(cuid())
+  systemId          String           @map("system_id")
+  environmentId     String           @map("environment_id")
+  credentialType    CredentialType   @map("credential_type")
+  credentialName    String           @map("credential_name")
+  username          String
+  encryptedPassword String           @map("encrypted_password")
+  role              String?
+  purpose           String?
+  owner             String
+  expireDate        DateTime?        @map("expire_date")
+  status            CredentialStatus @default(ACTIVE)
+  remark            String?
+  createdBy         String           @map("created_by")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedBy         String?          @map("updated_by")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  deletedAt         DateTime?        @map("deleted_at")
+
+  system      System      @relation(fields: [systemId], references: [id])
+  environment Environment @relation(fields: [environmentId], references: [id])
+  auditLogs   AuditLog[]
+
+  @@map("credentials")
+}
+
+model AuditLog {
+  id            String           @id @default(cuid())
+  userId        String?          @map("user_id")
+  username      String
+  action        AuditAction
+  targetType    AuditTargetType? @map("target_type")
+  targetId      String?          @map("target_id")
+  systemId      String?          @map("system_id")
+  environmentId String?          @map("environment_id")
+  credentialId  String?          @map("credential_id")
+  ipAddress     String?          @map("ip_address")
+  reason        String?
+  beforeData    Json?            @map("before_data")
+  afterData     Json?            @map("after_data")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  user        User?        @relation(fields: [userId], references: [id])
+  system      System?      @relation(fields: [systemId], references: [id])
+  environment Environment? @relation(fields: [environmentId], references: [id])
+  credential  Credential?  @relation(fields: [credentialId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([systemId])
+  @@index([environmentId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
